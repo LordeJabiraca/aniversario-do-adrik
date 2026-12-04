@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Check-in — Aniversário do Adrik</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #eef1f5;
+        --bg-accent: #dfe7ef;
+        --card: #ffffff;
+        --card-border: #dde3ea;
+        --ink: #16202e;
+        --ink-soft: #526173;
+        --ink-faint: #8593a5;
+        --navy: #1d3a5f;
+        --navy-deep: #142a47;
+        --gold: #b9975b;
+        --gold-soft: #f3ead8;
+        --field-bg: #f7f9fb;
+        --field-border: #cbd5e1;
+        --success-bg: #dcf2e3;
+        --success-border: #86c79b;
+        --success-ink: #14532d;
+        --success-title: #15803d;
+        --warn-bg: #fdf0d3;
+        --warn-border: #e5c15c;
+        --warn-ink: #713f12;
+        --warn-title: #b45309;
+        --error-bg: #fde3e3;
+        --error-border: #f0a3a3;
+        --error-ink: #7f1d1d;
+        --error-title: #b91c1c;
+        --shadow: 0 18px 44px rgba(20, 42, 71, 0.13), 0 3px 10px rgba(20, 42, 71, 0.07);
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e141f;
+          --bg-accent: #162033;
+          --card: #182233;
+          --card-border: #2b3a52;
+          --ink: #eef2f7;
+          --ink-soft: #a8b6c7;
+          --ink-faint: #74859c;
+          --navy: #7ea6d8;
+          --navy-deep: #a9c6ea;
+          --gold: #d3b578;
+          --gold-soft: #2c2a20;
+          --field-bg: #111a2a;
+          --field-border: #3a4c68;
+          --success-bg: #123324;
+          --success-border: #2f7a4b;
+          --success-ink: #c9f0d7;
+          --success-title: #4ade80;
+          --warn-bg: #3a2f10;
+          --warn-border: #8a6d1f;
+          --warn-ink: #fde9b8;
+          --warn-title: #fbbf24;
+          --error-bg: #3d1a1a;
+          --error-border: #8f3535;
+          --error-ink: #fecaca;
+          --error-title: #f87171;
+          --shadow: 0 18px 44px rgba(0,0,0,0.45), 0 3px 10px rgba(0,0,0,0.3);
+          color-scheme: dark;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background:
+          radial-gradient(900px 480px at 50% -120px, var(--bg-accent), transparent 70%),
+          var(--bg);
+        color: var(--ink);
+        min-height: 100dvh;
+        -webkit-font-smoothing: antialiased;
+      }
+      button, input { min-height: 48px; font: inherit; }
+      .page {
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 28px 18px 48px;
+      }
+
+      /* Aviso de link privado */
+      .private-note {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        background: var(--gold-soft);
+        border: 1px solid var(--gold);
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-size: 0.92rem;
+        line-height: 1.45;
+        color: var(--ink);
+        margin-bottom: 22px;
+      }
+      .private-note svg { flex: 0 0 auto; margin-top: 1px; color: var(--gold); }
+      .private-note strong { font-weight: 700; }
+
+      /* Cabeçalho da festa */
+      .hero { text-align: center; margin-bottom: 24px; padding: 6px 4px 0; }
+      .hero .party-label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--gold);
+        margin: 0 0 8px;
+      }
+      .hero h1 {
+        font-family: "Playfair Display", Georgia, serif;
+        font-weight: 800;
+        font-size: 2.35rem;
+        line-height: 1.08;
+        margin: 0 0 10px;
+        color: var(--ink);
+        letter-spacing: -0.01em;
+      }
+      .hero .meta {
+        margin: 0;
+        color: var(--ink-soft);
+        font-size: 1rem;
+        line-height: 1.5;
+      }
+      .hero .meta strong { color: var(--ink); font-weight: 600; }
+      .divider {
+        display: flex; align-items: center; gap: 12px;
+        margin: 20px auto 0; max-width: 300px;
+      }
+      .divider::before, .divider::after {
+        content: ""; flex: 1; height: 1px; background: var(--card-border);
+      }
+      .divider span { color: var(--gold); font-size: 0.85rem; }
+
+      /* Cartão principal */
+      .card {
+        background: var(--card);
+        border: 1px solid var(--card-border);
+        border-radius: 18px;
+        box-shadow: var(--shadow);
+        padding: 26px 22px 24px;
+      }
+      .card h2 {
+        font-size: 1.22rem;
+        font-weight: 700;
+        margin: 0 0 6px;
+        letter-spacing: -0.01em;
+      }
+      .card .hint {
+        margin: 0 0 20px;
+        color: var(--ink-soft);
+        font-size: 0.96rem;
+        line-height: 1.5;
+      }
+      label.field-label {
+        display: block;
+        font-size: 0.86rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+        margin-bottom: 8px;
+      }
+      .field {
+        width: 100%;
+        border: 1.5px solid var(--field-border);
+        background: var(--field-bg);
+        color: var(--ink);
+        border-radius: 12px;
+        padding: 13px 16px;
+        font-size: 1.15rem;
+        outline: none;
+        transition: border-color .15s ease, box-shadow .15s ease;
+      }
+      .field:focus {
+        border-color: var(--navy);
+        box-shadow: 0 0 0 4px rgba(29, 58, 95, 0.14);
+      }
+      .field-code, .field-pin {
+        font-family: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-weight: 600;
+        text-align: center;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+      }
+      .field-code { font-size: 1.55rem; padding: 16px 12px; }
+      .field-pin { font-size: 1.3rem; }
+      .field::placeholder {
+        color: var(--ink-faint);
+        letter-spacing: 0.12em;
+        font-size: 0.95rem;
+        font-family: "DM Sans", system-ui, sans-serif;
+        font-weight: 500;
+      }
+      .btn-primary {
+        width: 100%;
+        margin-top: 16px;
+        border: none;
+        border-radius: 12px;
+        background: var(--navy);
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 1.05rem;
+        padding: 14px 18px;
+        cursor: pointer;
+        transition: background .15s ease, transform .1s ease, opacity .15s ease;
+      }
+      @media (prefers-color-scheme: dark) {
+        .btn-primary { background: #2f5b94; }
+      }
+      .btn-primary:hover { background: var(--navy-deep); }
+      @media (prefers-color-scheme: dark) {
+        .btn-primary:hover { background: #3a6cab; }
+      }
+      .btn-primary:active { transform: scale(0.99); }
+      .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+      .form-error {
+        display: none;
+        margin: 12px 0 0;
+        padding: 11px 13px;
+        border-radius: 10px;
+        background: var(--error-bg);
+        border: 1px solid var(--error-border);
+        color: var(--error-ink);
+        font-size: 0.94rem;
+        font-weight: 600;
+        line-height: 1.4;
+      }
+      .form-error.show { display: block; }
+      @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        20% { transform: translateX(-7px); }
+        40% { transform: translateX(7px); }
+        60% { transform: translateX(-5px); }
+        80% { transform: translateX(5px); }
+      }
+      .shake { animation: shake .4s ease; }
+      @media (prefers-reduced-motion: reduce) {
+        .shake { animation: none; }
+        .btn-primary { transition: none; }
+      }
+
+      .hidden { display: none !important; }
+
+      /* Resultado da validação */
+      .result {
+        display: none;
+        margin-top: 20px;
+        border-radius: 14px;
+        padding: 20px 18px;
+        text-align: center;
+        border: 1.5px solid transparent;
+      }
+      .result.show { display: block; }
+      .result .result-icon {
+        width: 54px; height: 54px;
+        margin: 0 auto 10px;
+        border-radius: 999px;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(255,255,255,0.55);
+      }
+      @media (prefers-color-scheme: dark) {
+        .result .result-icon { background: rgba(255,255,255,0.08); }
+      }
+      .result h3 {
+        margin: 0 0 6px;
+        font-size: 1.45rem;
+        font-weight: 800;
+        line-height: 1.2;
+        letter-spacing: -0.01em;
+      }
+      .result .guest-name {
+        margin: 0 0 4px;
+        font-size: 1.25rem;
+        font-weight: 700;
+        line-height: 1.3;
+      }
+      .result .guest-details {
+        margin: 0;
+        font-size: 0.98rem;
+        line-height: 1.55;
+      }
+      .result.success { background: var(--success-bg); border-color: var(--success-border); color: var(--success-ink); }
+      .result.success h3 { color: var(--success-title); }
+      .result.success .result-icon { color: var(--success-title); }
+      .result.used { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-ink); }
+      .result.used h3 { color: var(--warn-title); }
+      .result.used .result-icon { color: var(--warn-title); }
+      .result.notfound, .result.error { background: var(--error-bg); border-color: var(--error-border); color: var(--error-ink); }
+      .result.notfound h3, .result.error h3 { color: var(--error-title); }
+      .result.notfound .result-icon, .result.error .result-icon { color: var(--error-title); }
+
+      .next-hint {
+        display: none;
+        margin: 14px 0 0;
+        text-align: center;
+        color: var(--ink-faint);
+        font-size: 0.9rem;
+      }
+      .next-hint.show { display: block; }
+
+      .lock-row { margin-top: 22px; text-align: center; }
+      .btn-lock {
+        background: none;
+        border: none;
+        color: var(--ink-faint);
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 10px 14px;
+        min-height: 40px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .btn-lock:hover { color: var(--ink-soft); }
+
+      .steps {
+        margin: 22px 2px 0;
+        color: var(--ink-soft);
+        font-size: 0.94rem;
+        line-height: 1.6;
+      }
+      .steps strong { color: var(--ink); }
+      .steps ol { margin: 8px 0 0; padding-left: 20px; }
+      .steps li { margin-bottom: 4px; }
+
+      footer {
+        text-align: center;
+        margin-top: 28px;
+        color: var(--ink-faint);
+        font-size: 0.86rem;
+        line-height: 1.5;
+      }
+      @media (max-width: 380px) {
+        .hero h1 { font-size: 2rem; }
+        .card { padding: 22px 16px 20px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <div class="private-note" role="note">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <p style="margin:0"><strong>Link só do aniversariante.</strong> Esta página é pra validar os códigos na porta da festa. Não compartilhe este link com os convidados.</p>
+      </div>
+
+      <header class="hero">
+        <p class="party-label">Check-in da festa</p>
+        <h1>Aniversário do Adrik</h1>
+        <p class="meta"><strong>27 de dezembro</strong> · a partir das 14h<br />Casa Branca — casa do Branco</p>
+        <div class="divider" aria-hidden="true"><span>✦</span></div>
+      </header>
+
+      <!-- Etapa 1: senha -->
+      <section class="card" id="pinSection" aria-labelledby="pinTitle">
+        <h2 id="pinTitle">Acesso do aniversariante</h2>
+        <p class="hint">Digite a senha pra abrir a validação de códigos. Só quem tem a senha consegue confirmar chegadas.</p>
+        <form id="pinForm" novalidate>
+          <label class="field-label" for="pinInput">Senha</label>
+          <input
+            class="field field-pin"
+            id="pinInput"
+            type="password"
+            inputmode="text"
+            autocomplete="off"
+            autocapitalize="characters"
+            autocorrect="off"
+            spellcheck="false"
+            placeholder="Digite a senha"
+            aria-describedby="pinError"
+          />
+          <p class="form-error" id="pinError" role="alert"></p>
+          <button class="btn-primary" type="submit" id="pinButton">Entrar</button>
+        </form>
+      </section>
+
+      <!-- Etapa 2: validação do código -->
+      <section class="card hidden" id="checkinSection" aria-labelledby="checkinTitle">
+        <h2 id="checkinTitle">Confirmar chegada</h2>
+        <p class="hint">Peça o código ao convidado, digite aqui e toque em confirmar. Cada código vale uma única vez.</p>
+        <form id="codeForm" novalidate>
+          <label class="field-label" for="codeInput">Código do convidado</label>
+          <input
+            class="field field-code"
+            id="codeInput"
+            type="text"
+            inputmode="text"
+            autocomplete="off"
+            autocapitalize="characters"
+            autocorrect="off"
+            spellcheck="false"
+            placeholder="Ex.: ADR-XXXX"
+            aria-describedby="codeError"
+          />
+          <p class="form-error" id="codeError" role="alert"></p>
+          <button class="btn-primary" type="submit" id="validateButton">Confirmar chegada</button>
+        </form>
+
+        <div class="result" id="resultBox" role="status" aria-live="polite"></div>
+        <p class="next-hint" id="nextHint">Campo limpo — pronto pro próximo convidado.</p>
+
+        <div class="lock-row">
+          <button class="btn-lock" type="button" id="lockButton">Bloquear tela</button>
+        </div>
+      </section>
+
+      <div class="steps">
+        <strong>Como funciona na porta</strong>
+        <ol>
+          <li>O convidado mostra o código que recebeu ao confirmar presença.</li>
+          <li>Você digita o código aqui — pode ser com ou sem hífen, em qualquer letra.</li>
+          <li>Se estiver tudo certo, aparece o nome dele e a presença é marcada na hora.</li>
+        </ol>
+      </div>
+
+      <footer>
+        Feito pra entrada da festa do Adrik — 27 de dezembro, Casa Branca.
+      </footer>
+    </main>
+
+    <script>
+      (function () {
+        /* A senha não fica escrita na página: guardamos só o resumo
+           (hash SHA-256) dela e comparamos o resumo do que foi digitado.
+           A senha digitada também vai junto na validação, pro Apps Script
+           poder conferir do lado dele quando estiver configurado pra isso. */
+        var ACCESS_HASH = "d40eac51a672cf4de728b3f24d15a49de142d87ab1648f8655ba03bd9b5d0583";
+        var sessionPin = "";
+        var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwBwBp6PKtLSkY3EtGsDE4-xS2jy6jDKlKyaW0Bmn9uTIApx_JdFiLf0sMXg1_PjFQj/exec";
+
+        var pinSection = document.getElementById("pinSection");
+        var checkinSection = document.getElementById("checkinSection");
+        var pinForm = document.getElementById("pinForm");
+        var pinInput = document.getElementById("pinInput");
+        var pinError = document.getElementById("pinError");
+        var codeForm = document.getElementById("codeForm");
+        var codeInput = document.getElementById("codeInput");
+        var codeError = document.getElementById("codeError");
+        var validateButton = document.getElementById("validateButton");
+        var resultBox = document.getElementById("resultBox");
+        var nextHint = document.getElementById("nextHint");
+        var lockButton = document.getElementById("lockButton");
+
+        /* Maiúsculas automáticas: senha e código sempre em caixa alta,
+           pra não dar erro por letra maiúscula/minúscula. */
+        pinInput.addEventListener("input", function () {
+          pinInput.value = pinInput.value.toUpperCase();
+        });
+        codeInput.addEventListener("input", function () {
+          codeInput.value = codeInput.value.toUpperCase();
+        });
+
+        function showPinError(msg) {
+          pinError.textContent = msg;
+          pinError.classList.add("show");
+          pinSection.classList.remove("shake");
+          void pinSection.offsetWidth;
+          pinSection.classList.add("shake");
+        }
+        function hidePinError() {
+          pinError.textContent = "";
+          pinError.classList.remove("show");
+        }
+        function showCodeError(msg) {
+          codeError.textContent = msg;
+          codeError.classList.add("show");
+        }
+        function hideCodeError() {
+          codeError.textContent = "";
+          codeError.classList.remove("show");
+        }
+
+        function sha256Hex(text) {
+          if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+            var data = new TextEncoder().encode(text);
+            return window.crypto.subtle.digest("SHA-256", data).then(function (buf) {
+              var bytes = new Uint8Array(buf);
+              var hex = "";
+              for (var i = 0; i < bytes.length; i++) {
+                hex += ("0" + bytes[i].toString(16)).slice(-2);
+              }
+              return hex;
+            });
+          }
+          return Promise.resolve("");
+        }
+
+        pinForm.addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          var typed = pinInput.value.toUpperCase().replace(/\s+/g, "");
+          if (!typed) {
+            showPinError("Digite a senha pra continuar.");
+            pinInput.focus();
+            return;
+          }
+          sha256Hex(typed).then(function (hex) {
+            if (hex && hex === ACCESS_HASH) {
+              hidePinError();
+              sessionPin = typed;
+              pinInput.value = "";
+              pinSection.classList.add("hidden");
+              checkinSection.classList.remove("hidden");
+              codeInput.focus();
+            } else {
+              showPinError("Senha incorreta. Confira e tente de novo.");
+              pinInput.select();
+            }
+          });
+        });
+
+        lockButton.addEventListener("click", function () {
+          sessionPin = "";
+          resultBox.className = "result";
+          resultBox.innerHTML = "";
+          nextHint.classList.remove("show");
+          hideCodeError();
+          codeInput.value = "";
+          checkinSection.classList.add("hidden");
+          pinSection.classList.remove("hidden");
+          pinInput.focus();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+
+        function normalizeCode(raw) {
+          return String(raw || "").toUpperCase().replace(/\s+/g, "").trim();
+        }
+
+        function pick(obj, keys) {
+          for (var i = 0; i < keys.length; i++) {
+            var v = obj[keys[i]];
+            if (v !== undefined && v !== null && v !== "") return v;
+          }
+          return "";
+        }
+
+        function guestsText(value) {
+          if (value === "" || value === null || value === undefined) return "";
+          if (Array.isArray(value)) {
+            if (!value.length) return "";
+            return value.length + (value.length === 1 ? " acompanhante" : " acompanhantes") + ": " + value.join(", ");
+          }
+          if (typeof value === "number") {
+            if (value <= 0) return "Sem acompanhantes";
+            return value + (value === 1 ? " acompanhante" : " acompanhantes");
+          }
+          return String(value);
+        }
+
+        function iconSvg(kind) {
+          if (kind === "success") {
+            return '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+          }
+          if (kind === "used") {
+            return '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><path d="M12 16.5h.01"/></svg>';
+          }
+          return '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6"/><path d="m15 9-6 6"/></svg>';
+        }
+
+        function renderResult(kind, data) {
+          data = data || {};
+          var name = data.name ? String(data.name) : "";
+          var details = [];
+          if (data.year) details.push("Aniversário de " + data.year);
+          var g = guestsText(data.guests);
+          if (g) details.push(g);
+          if (data.message) details.push(String(data.message));
+
+          var title = "";
+          if (kind === "success") title = "Presença confirmada!";
+          else if (kind === "used") title = "Código já usado";
+          else if (kind === "notfound") title = "Código não encontrado";
+          else title = "Não consegui validar";
+
+          var html = '<div class="result-icon">' + iconSvg(kind) + "</div>";
+          html += "<h3>" + title + "</h3>";
+          if (name) {
+            html += '<p class="guest-name">' + escapeHtml(name) + "</p>";
+          }
+          if (kind === "used" && name) {
+            html += '<p class="guest-details">Este código já tinha sido usado pra confirmar a chegada' + (details.length ? " · " + escapeHtml(details.join(" · ")) : "") + ".</p>";
+          } else if (kind === "notfound") {
+            html += '<p class="guest-details">Confira os caracteres com o convidado e tente de novo. O código aparece na confirmação que ele recebeu.</p>';
+          } else if (kind === "error") {
+            html += '<p class="guest-details">' + escapeHtml(data.message || "Confira a conexão com a internet e tente de novo.") + "</p>";
+          } else if (details.length) {
+            html += '<p class="guest-details">' + escapeHtml(details.join(" · ")) + "</p>";
+          }
+          if (kind === "success" && !details.length) {
+            html += '<p class="guest-details">Pode entrar — boa festa!</p>';
+          }
+
+          resultBox.innerHTML = html;
+          resultBox.className = "result show " + kind;
+          nextHint.classList.add("show");
+          resultBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+
+        function escapeHtml(s) {
+          return String(s)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+        }
+
+        function interpretResponse(json) {
+          if (!json || typeof json !== "object") {
+            return { kind: "error", message: "Resposta inesperada do servidor. Tente de novo." };
+          }
+          var name = pick(json, ["name", "nome", "guest", "guestName", "convidado"]);
+          var year = pick(json, ["year", "ano"]);
+          var guests = pick(json, ["guests", "acompanhantes", "guestsCount", "acompanhantesCount", "companions"]);
+          var status = String(pick(json, ["status", "result", "resultado"]) || "").toLowerCase();
+          var message = String(pick(json, ["message", "mensagem", "error", "erro"]) || "");
+          var msgLow = message.toLowerCase();
+
+          var alreadyUsed =
+            status.indexOf("used") !== -1 ||
+            status.indexOf("usado") !== -1 ||
+            status.indexOf("already") !== -1 ||
+            json.alreadyUsed === true ||
+            json.jaUsado === true ||
+            msgLow.indexOf("já usado") !== -1 ||
+            msgLow.indexOf("ja usado") !== -1 ||
+            msgLow.indexOf("já foi usado") !== -1;
+
+          var notFound =
+            status.indexOf("not_found") !== -1 ||
+            status.indexOf("notfound") !== -1 ||
+            status.indexOf("nao_encontrado") !== -1 ||
+            json.found === false ||
+            msgLow.indexOf("não encontrado") !== -1 ||
+            msgLow.indexOf("nao encontrado") !== -1 ||
+            msgLow.indexOf("not found") !== -1;
+
+          var ok =
+            json.ok === true ||
+            json.success === true ||
+            json.valid === true ||
+            json.confirmed === true ||
+            status === "ok" ||
+            status === "confirmed" ||
+            status === "confirmado" ||
+            status === "success";
+
+          if (alreadyUsed) return { kind: "used", name: name, year: year, guests: guests };
+          if (ok) return { kind: "success", name: name, year: year, guests: guests, message: (!name && message) ? message : "" };
+          if (notFound) return { kind: "notfound", name: name };
+          if (json.ok === false || json.success === false || json.valid === false) {
+            if (message) return { kind: "notfound", name: name, message: message };
+            return { kind: "notfound", name: name };
+          }
+          /* Sem sinal claro: se veio um nome, trata como confirmado. */
+          if (name) return { kind: "success", name: name, year: year, guests: guests };
+          return { kind: "error", message: message || "Resposta inesperada do servidor. Tente de novo." };
+        }
+
+        var validating = false;
+        codeForm.addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          if (validating) return;
+          hideCodeError();
+          var code = normalizeCode(codeInput.value);
+          if (!code) {
+            showCodeError("Digite o código do convidado.");
+            codeInput.focus();
+            return;
+          }
+
+          validating = true;
+          validateButton.disabled = true;
+          validateButton.textContent = "Validando…";
+          resultBox.className = "result";
+          resultBox.innerHTML = "";
+          nextHint.classList.remove("show");
+
+          var url = APPS_SCRIPT_URL + "?action=validate&code=" + encodeURIComponent(code);
+          if (sessionPin) url += "&pin=" + encodeURIComponent(sessionPin);
+
+          fetch(url, { method: "GET" })
+            .then(function (res) {
+              return res.text().then(function (text) {
+                var json = null;
+                try { json = JSON.parse(text); } catch (e) { json = null; }
+                if (!json) {
+                  throw new Error("bad-json");
+                }
+                return json;
+              });
+            })
+            .then(function (json) {
+              var outcome = interpretResponse(json);
+              renderResult(outcome.kind, outcome);
+            })
+            .catch(function () {
+              renderResult("error", {
+                message: "Não consegui falar com o servidor agora. Confira a conexão com a internet e tente de novo."
+              });
+            })
+            .finally(function () {
+              validating = false;
+              validateButton.disabled = false;
+              validateButton.textContent = "Confirmar chegada";
+              codeInput.value = "";
+              codeInput.focus();
+            });
+        });
+      })();
+    </script>
+  </body>
+</html>

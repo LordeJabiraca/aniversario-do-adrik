@@ -320,6 +320,21 @@
         font-family: "Playfair Display", Georgia, serif; font-size: 1.5rem; margin: 0 0 4px;
       }
       .perg-wrap p { color: var(--ink-soft); margin: 0 auto 18px; max-width: 520px; }
+      .checkin-code {
+        background: var(--navy); color: #f5efdd; border-radius: 14px;
+        padding: 20px 18px 16px; max-width: 520px; margin: 0 auto 18px;
+        box-shadow: var(--shadow); border: 1px solid var(--navy-deep); text-align: center;
+      }
+      .checkin-code[hidden] { display: none; }
+      .checkin-code-label {
+        display: block; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+        font-size: 0.82rem; color: var(--gold-bright); margin-bottom: 6px;
+      }
+      .checkin-code-value {
+        display: block; font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace;
+        font-size: clamp(2.2rem, 8vw, 3rem); font-weight: 800; letter-spacing: 0.14em; line-height: 1.1; color: #fff;
+      }
+      .checkin-code-hint { display: block; margin-top: 8px; font-size: 0.95rem; color: #e6e0cd; line-height: 1.4; }
       .perg-frame {
         max-width: 760px; margin: 0 auto; border-radius: 10px; overflow: hidden;
         box-shadow: var(--shadow); border: 1px solid #c9b98a;
@@ -525,6 +540,11 @@
           <div class="perg-wrap" id="pergWrap" aria-live="polite">
             <h3 id="pergTitle">Seu pergaminho está pronto! 🎉</h3>
             <p id="pergDesc">Baixe a imagem e guarde de lembrança — ou mande no grupo para todo mundo saber que você vai.</p>
+            <div class="checkin-code" id="checkinCodeBox" hidden>
+              <span class="checkin-code-label">Mostre este código na porta</span>
+              <span class="checkin-code-value" id="checkinCodeValue">XXX-XXX</span>
+              <span class="checkin-code-hint">Guarde ou tire um print — o Adrik vai pedir esse código na entrada para confirmar que você chegou. Ele também está no seu pergaminho, logo abaixo da sua assinatura.</span>
+            </div>
             <div class="perg-frame">
               <canvas id="pergaminho" width="1400" height="1120"></canvas>
             </div>
@@ -764,9 +784,31 @@
           return lines;
         }
 
-        function drawPergaminho(name, companions, status) {
+        /* ---------- Código único de check-in ----------
+           6 caracteres (letras maiúsculas e números), sem os confusos
+           O/0/I/1 — charset com 32 símbolos (24 letras + 8 números),
+           gerado com crypto.getRandomValues. Formato de leitura: XXX-XXX. */
+        var CHECKIN_CHARSET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        function generateCheckinCode() {
+          var bytes = new Uint8Array(6);
+          if (window.crypto && window.crypto.getRandomValues) {
+            window.crypto.getRandomValues(bytes);
+          } else {
+            for (var k = 0; k < bytes.length; k++) { bytes[k] = Math.floor(Math.random() * 256); }
+          }
+          var raw = "";
+          for (var i = 0; i < 6; i++) { raw += CHECKIN_CHARSET[bytes[i] % CHECKIN_CHARSET.length]; }
+          return { raw: raw, formatted: raw.slice(0, 3) + "-" + raw.slice(3) };
+        }
+
+        function drawPergaminho(name, companions, status, codeFormatted) {
           var isSupport = status === "apoia";
-          if (isSupport) { companions = 0; }
+          if (isSupport) { companions = 0; codeFormatted = null; }
+          /* Com código, o pergaminho fica um pouco mais alto para caber
+             o código grande abaixo da assinatura sem apertar o rodapé. */
+          var targetH = codeFormatted ? 1300 : 1120;
+          if (canvas.height !== targetH) { canvas.height = targetH; }
+          W = canvas.width; H = canvas.height;
           /* Papel envelhecido */
           var g = pctx.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, H * 0.95);
           g.addColorStop(0, "#f7ecd2");
@@ -895,6 +937,23 @@
           pctx.fillStyle = "#5c4712";
           pctx.font = "700 17px 'Source Sans 3', sans-serif";
           pctx.fillText(isSupport ? "APOIO!" : "EU VOU!", sx, sy + 96);
+
+          /* Código de check-in — grande, abaixo da assinatura (só para quem vai) */
+          if (codeFormatted) {
+            var codeLabelY = sigY + 138;
+            var codeY = sigY + 196;
+            pctx.fillStyle = "#8a6d2f";
+            pctx.font = "700 23px 'Source Sans 3', sans-serif";
+            pctx.fillText("CÓDIGO DE CHECK-IN · MOSTRE NA PORTA", cx, codeLabelY);
+            pctx.font = "700 68px 'Courier New', monospace";
+            var codeW = pctx.measureText(codeFormatted).width;
+            pctx.strokeStyle = "#8a6d2f"; pctx.lineWidth = 2;
+            pctx.setLineDash([10, 7]);
+            pctx.strokeRect(cx - codeW / 2 - 34, codeY - 52, codeW + 68, 104);
+            pctx.setLineDash([]);
+            pctx.fillStyle = "#1d2f57";
+            pctx.fillText(codeFormatted, cx, codeY + 4);
+          }
 
           /* Rodapé */
           var docNum = String(Math.abs(name.split("").reduce(function (a, ch) { return (a * 31 + ch.charCodeAt(0)) | 0; }, 7)) % 9000 + 1000);
@@ -1238,6 +1297,8 @@
         var companionsSelect = document.getElementById("companions");
         var submitLabel = document.getElementById("submitLabel");
         var submitBtn = form.querySelector('button[type="submit"]');
+        var checkinCodeBox = document.getElementById("checkinCodeBox");
+        var checkinCodeValue = document.getElementById("checkinCodeValue");
 
         function getAttendance() {
           var checked = form.querySelector('input[name="attendance"]:checked');
@@ -1268,8 +1329,12 @@
           var isSupport = status === "apoia";
           var companions = isSupport ? 0 : (parseInt(companionsSelect.value, 10) || 0);
 
+          /* Código único de check-in: só para quem vai (apoio não gera código).
+             O código vai sem hífen no POST; com hífen é só para leitura. */
+          var checkin = isSupport ? null : generateCheckinCode();
+
           /* Envia a confirmação para o Apps Script atualizar o Drive */
-          var payload = { name: name, status: status, year: PARTY_YEAR, guests: companions };
+          var payload = { name: name, status: status, year: PARTY_YEAR, guests: companions, code: checkin ? checkin.raw : "" };
           var driveSendPromise = null;
           if (submitBtn) { submitBtn.disabled = true; }
           var originalLabel = submitLabel.textContent;
@@ -1281,11 +1346,18 @@
           }
 
           function render() {
-            drawPergaminho(name, companions, status);
+            drawPergaminho(name, companions, status, checkin ? checkin.formatted : null);
+            if (checkin) {
+              checkinCodeValue.textContent = checkin.formatted;
+              checkinCodeBox.hidden = false;
+            } else {
+              checkinCodeValue.textContent = "";
+              checkinCodeBox.hidden = true;
+            }
             document.getElementById("pergTitle").textContent = isSupport ? "Seu apoio foi registrado! 💛" : "Seu pergaminho está pronto! 🎉";
             document.getElementById("pergDesc").textContent = isSupport
               ? "Baixe a imagem e guarde de lembrança — ou mande no grupo para todo mundo saber que, mesmo sem poder ir, você apoia o Branco."
-              : "Baixe a imagem e guarde de lembrança — ou mande no grupo para todo mundo saber que você vai.";
+              : "Baixe a imagem e guarde de lembrança — ou mande no grupo para todo mundo saber que você vai. Guarde também o seu código de check-in abaixo: mostre ele na porta.";
             var noteEl = document.getElementById("addedNoteText");
             noteEl.innerHTML = isSupport
               ? "💛 Enviando seu nome automaticamente para a lista oficial de <strong>quem não vai, mas apoia</strong>, na edição de <strong>" + PARTY_YEAR + "</strong>…"
@@ -1335,6 +1407,8 @@
 
         document.getElementById("redoBtn").addEventListener("click", function () {
           pergWrap.classList.remove("show");
+          if (checkinCodeBox) { checkinCodeBox.hidden = true; }
+          if (checkinCodeValue) { checkinCodeValue.textContent = ""; }
           nameInput.value = "";
           document.getElementById("attGoing").checked = true;
           companionsSelect.value = "0";
