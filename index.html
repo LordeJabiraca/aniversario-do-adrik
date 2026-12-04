@@ -243,7 +243,6 @@
         background: var(--accent-soft); border: 1px solid var(--line); border-radius: 12px;
         padding: 12px 14px; margin: 0 0 16px; font-size: 0.95rem; color: var(--ink-soft);
       }
-      .list-source a { color: var(--gold); font-weight: 700; }
       .list-toolbar .btn { flex: 0 1 auto; }
       .list-section { margin-top: 22px; }
       .list-section:first-of-type { margin-top: 6px; }
@@ -575,11 +574,11 @@
         <section class="block">
           <h2 class="sec" style="text-align:center;">Quem já confirmou</h2>
           <p class="sec-sub" style="text-align:center;margin-left:auto;margin-right:auto;">
-            As listas oficiais ficam em um único arquivo no Google Drive, separado por ano — e o site lê esse arquivo toda vez que abre. Quando alguém confirma presença, o nome é enviado automaticamente para esse arquivo. Escolha um ano ou <strong>todos os anos</strong> e baixe o texto gerado a partir dele para guardar ou mandar no grupo.
+            As listas oficiais são separadas por ano e atualizadas automaticamente quando alguém confirma presença. Escolha um ano ou <strong>todos os anos</strong> e baixe o texto para guardar ou mandar no grupo.
           </p>
 
           <div class="list-card">
-            <p class="list-source" id="listSource">Carregando a lista oficial do Google Drive…</p>
+            <p class="list-source" id="listSource">Carregando a lista oficial…</p>
             <div class="list-toolbar">
               <div class="grow">
                 <label for="listYearSelect">Ano da festa</label>
@@ -605,7 +604,7 @@
               <pre class="list-text" id="guestListSupport">Carregando…</pre>
             </div>
 
-            <p class="list-note">A lista oficial é uma só para todo mundo: ela vem do arquivo <strong>“Lista Presenças - Aniversário do Adrik.txt”</strong> no Google Drive. Ao confirmar presença na aba ao lado, seu nome é enviado automaticamente para esse arquivo e aparece aqui em alguns segundos — se não aparecer de primeira, toque em <strong>Atualizar lista</strong>. O organizador também pode editar o arquivo direto no Drive quando precisar.</p>
+            <p class="list-note">A lista oficial é uma só para todo mundo. Ao confirmar presença na aba ao lado, seu nome entra automaticamente aqui em alguns segundos — se não aparecer de primeira, toque em <strong>Atualizar lista</strong>.</p>
           </div>
         </section>
       </div>
@@ -986,7 +985,6 @@
         */
         var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwBwBp6PKtLSkY3EtGsDE4-xS2jy6jDKlKyaW0Bmn9uTIApx_JdFiLf0sMXg1_PjFQj/exec";
         var DRIVE_FILE_ID = "19N8te9D1qhZul3BF9WsEJiFLm9vqr9CO";
-        var DRIVE_VIEW_URL = "https://drive.google.com/file/d/19N8te9D1qhZul3BF9WsEJiFLm9vqr9CO/view?usp=drivesdk";
         /* Fontes para LER a lista, na ordem em que o site tenta:
            1) O Apps Script: um GET sem ação devolve o texto do arquivo,
               lido com a conta do organizador. É o mesmo endereço que já
@@ -1118,7 +1116,7 @@
           return lines;
         }
         function buildListText(selection) {
-          var stamp = "Lista lida do arquivo oficial no Google Drive em " +
+          var stamp = "Lista atualizada em " +
             new Date().toLocaleDateString("pt-BR") + " às " +
             new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + ".";
           if (selection === "all") {
@@ -1171,8 +1169,8 @@
           listYearSelect.value = currentListSelection;
 
           if (driveState === "loading") {
-            listSource.textContent = "Carregando a lista oficial do Google Drive…";
-            listSummary.textContent = "Buscando a lista oficial no arquivo do Google Drive…";
+            listSource.textContent = "Carregando a lista oficial…";
+            listSummary.textContent = "Buscando a lista oficial…";
             guestListGoing.textContent = "Carregando…";
             guestListSupport.textContent = "Carregando…";
             goingCountEl.textContent = "…";
@@ -1181,9 +1179,8 @@
             return;
           }
           if (driveState === "error") {
-            listSource.innerHTML = "Não foi possível ler o arquivo da lista agora. Toque em <strong>Atualizar lista</strong> para tentar de novo, ou " +
-              '<a href="' + DRIVE_VIEW_URL + '" target="_blank" rel="noopener">abra o arquivo no Google Drive</a>.';
-            listSummary.textContent = "A lista oficial não carregou neste momento — o arquivo continua guardado no Google Drive do organizador.";
+            listSource.textContent = "Não foi possível carregar a lista agora. Toque em Atualizar lista para tentar de novo.";
+            listSummary.textContent = "A lista oficial não carregou neste momento. Tente atualizar em alguns segundos.";
             guestListGoing.textContent = "Não foi possível carregar a lista agora.";
             guestListSupport.textContent = "Não foi possível carregar a lista agora.";
             goingCountEl.textContent = "0 pessoas";
@@ -1195,9 +1192,8 @@
           var when = driveLoadedAt
             ? driveLoadedAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
             : "";
-          listSource.innerHTML = "Lista oficial lida do arquivo no Google Drive" +
-            (when ? " às " + when : "") + ' · <a href="' + DRIVE_VIEW_URL + '" target="_blank" rel="noopener">Abrir o arquivo</a>' +
-            " · Confirmações pelo site entram automaticamente neste arquivo.";
+          listSource.textContent = "Lista oficial atualizada" +
+            (when ? " às " + when : "") + " · Confirmações pelo site entram automaticamente nesta lista.";
 
           if (currentListSelection === "all") {
             var totals = driveYears().reduce(function (acc, y) {
