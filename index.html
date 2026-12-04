@@ -529,7 +529,7 @@
               <canvas id="pergaminho" width="1400" height="1120"></canvas>
             </div>
             <div class="added-note" id="addedNote">
-              <p id="addedNoteText">✅ Seu pergaminho foi gerado! Mande ele para o organizador para seu nome entrar na lista oficial de quem vai à festa, na edição de <strong data-party-year>2026</strong>.</p>
+              <p id="addedNoteText">✅ Seu pergaminho foi gerado e seu nome está sendo enviado automaticamente para a lista oficial de quem vai à festa, na edição de <strong data-party-year>2026</strong>.</p>
               <button class="btn btn-navy" id="goListBtn" type="button">Ver as listas</button>
             </div>
             <div class="btn-row" style="max-width:640px;margin-left:auto;margin-right:auto;">
@@ -548,7 +548,7 @@
         <section class="block">
           <h2 class="sec" style="text-align:center;">Quem já confirmou</h2>
           <p class="sec-sub" style="text-align:center;margin-left:auto;margin-right:auto;">
-            As listas oficiais ficam em um único arquivo no Google Drive, separado por ano — e o site lê esse arquivo toda vez que abre. Escolha um ano ou <strong>todos os anos</strong> e baixe o texto gerado a partir dele para guardar ou mandar no grupo.
+            As listas oficiais ficam em um único arquivo no Google Drive, separado por ano — e o site lê esse arquivo toda vez que abre. Quando alguém confirma presença, o nome é enviado automaticamente para esse arquivo. Escolha um ano ou <strong>todos os anos</strong> e baixe o texto gerado a partir dele para guardar ou mandar no grupo.
           </p>
 
           <div class="list-card">
@@ -578,7 +578,7 @@
               <pre class="list-text" id="guestListSupport">Carregando…</pre>
             </div>
 
-            <p class="list-note">A lista oficial é uma só para todo mundo: ela vem do arquivo <strong>“Lista Presenças - Aniversário do Adrik.txt”</strong> no Google Drive, que só o organizador edita, direto no Drive. O site apenas lê o arquivo — por isso, um nome novo aparece aqui depois que o organizador inclui ele no arquivo. Confirmou presença? Gere seu pergaminho na aba “Confirmar presença” e mande para o organizador.</p>
+            <p class="list-note">A lista oficial é uma só para todo mundo: ela vem do arquivo <strong>“Lista Presenças - Aniversário do Adrik.txt”</strong> no Google Drive. Ao confirmar presença na aba ao lado, seu nome é enviado automaticamente para esse arquivo e aparece aqui em alguns segundos — se não aparecer de primeira, toque em <strong>Atualizar lista</strong>. O organizador também pode editar o arquivo direto no Drive quando precisar.</p>
           </div>
         </section>
       </div>
@@ -685,7 +685,8 @@
           setTimeout(function () { document.getElementById("guestName").focus({ preventScroll: true }); }, 350);
         });
         document.getElementById("goListBtn").addEventListener("click", function () {
-          renderGuestList(PARTY_YEAR);
+          currentListSelection = String(PARTY_YEAR);
+          if (typeof loadDriveList === "function") { loadDriveList(); } else { renderGuestList(PARTY_YEAR); }
           activateTab("confirmados", false);
           window.scrollTo({ top: document.querySelector(".tabs").offsetTop, behavior: "smooth" });
         });
@@ -912,6 +913,7 @@
              Quem não vai, mas apoia:
              - Nome de quem apoia
         */
+        var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwBwBp6PKtLSkY3EtGsDE4-xS2jy6jDKlKyaW0Bmn9uTIApx_JdFiLf0sMXg1_PjFQj/exec";
         var DRIVE_FILE_ID = "19N8te9D1qhZul3BF9WsEJiFLm9vqr9CO";
         var DRIVE_VIEW_URL = "https://drive.google.com/file/d/19N8te9D1qhZul3BF9WsEJiFLm9vqr9CO/view?usp=drivesdk";
         var DRIVE_DOWNLOAD_URLS = [
@@ -1112,9 +1114,9 @@
           var when = driveLoadedAt
             ? driveLoadedAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
             : "";
-          listSource.innerHTML = "Lista oficial lida do arquivo no Google Drive (somente leitura)" +
+          listSource.innerHTML = "Lista oficial lida do arquivo no Google Drive" +
             (when ? " às " + when : "") + ' · <a href="' + DRIVE_VIEW_URL + '" target="_blank" rel="noopener">Abrir o arquivo</a>' +
-            " · Só o organizador edita os nomes, direto no Drive.";
+            " · Confirmações pelo site entram automaticamente neste arquivo.";
 
           if (currentListSelection === "all") {
             var totals = driveYears().reduce(function (acc, y) {
@@ -1211,6 +1213,21 @@
           } else { fallback(); }
         });
 
+        /* ---------- Envio automático para o Drive (Apps Script) ----------
+           Ao confirmar, o site faz POST para o Web App do Google Apps Script,
+           que adiciona o nome na seção do ano certo no arquivo do Drive.
+           Usa mode: "no-cors" + Content-Type text/plain para não ser bloqueado
+           pelo CORS do Apps Script (a resposta é opaca, por isso a confirmação
+           visual é a lista recarregada do Drive logo em seguida). */
+        function sendConfirmationToDrive(payload) {
+          return fetch(APPS_SCRIPT_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+          });
+        }
+
         /* ---------- Formulário ---------- */
         var form = document.getElementById("rsvpForm");
         var nameInput = document.getElementById("guestName");
@@ -1220,6 +1237,7 @@
         var companionsField = document.getElementById("companionsField");
         var companionsSelect = document.getElementById("companions");
         var submitLabel = document.getElementById("submitLabel");
+        var submitBtn = form.querySelector('button[type="submit"]');
 
         function getAttendance() {
           var checked = form.querySelector('input[name="attendance"]:checked');
@@ -1250,17 +1268,52 @@
           var isSupport = status === "apoia";
           var companions = isSupport ? 0 : (parseInt(companionsSelect.value, 10) || 0);
 
+          /* Envia a confirmação para o Apps Script atualizar o Drive */
+          var payload = { name: name, status: status, year: PARTY_YEAR, guests: companions };
+          var driveSendPromise = null;
+          if (submitBtn) { submitBtn.disabled = true; }
+          var originalLabel = submitLabel.textContent;
+          submitLabel.textContent = "Enviando para a lista oficial…";
+          try {
+            driveSendPromise = sendConfirmationToDrive(payload);
+          } catch (e) {
+            driveSendPromise = Promise.reject(e);
+          }
+
           function render() {
             drawPergaminho(name, companions, status);
-            renderGuestList(PARTY_YEAR);
             document.getElementById("pergTitle").textContent = isSupport ? "Seu apoio foi registrado! 💛" : "Seu pergaminho está pronto! 🎉";
             document.getElementById("pergDesc").textContent = isSupport
               ? "Baixe a imagem e guarde de lembrança — ou mande no grupo para todo mundo saber que, mesmo sem poder ir, você apoia o Branco."
               : "Baixe a imagem e guarde de lembrança — ou mande no grupo para todo mundo saber que você vai.";
-            document.getElementById("addedNoteText").innerHTML = isSupport
-              ? "💛 Seu apoio foi registrado no pergaminho! Mande ele para o organizador para seu nome entrar na lista oficial de <strong>quem não vai, mas apoia</strong>, na edição de <strong>" + PARTY_YEAR + "</strong>."
-              : "✅ Seu pergaminho foi gerado! Mande ele para o organizador para seu nome entrar na lista oficial de <strong>quem vai à festa</strong>, na edição de <strong>" + PARTY_YEAR + "</strong>.";
+            var noteEl = document.getElementById("addedNoteText");
+            noteEl.innerHTML = isSupport
+              ? "💛 Enviando seu nome automaticamente para a lista oficial de <strong>quem não vai, mas apoia</strong>, na edição de <strong>" + PARTY_YEAR + "</strong>…"
+              : "⏳ Enviando seu nome automaticamente para a lista oficial de <strong>quem vai à festa</strong>, na edição de <strong>" + PARTY_YEAR + "</strong>…";
             document.getElementById("addedNote").classList.add("show");
+
+            /* Depois que o POST sai, recarrega a lista do Drive (com uma
+               segunda tentativa, pois o Apps Script pode levar alguns
+               segundos para gravar no arquivo). */
+            function onSent() {
+              if (submitBtn) { submitBtn.disabled = false; }
+              submitLabel.textContent = originalLabel;
+              noteEl.innerHTML = isSupport
+                ? "💛 Pronto! Seu nome foi enviado para a lista oficial de <strong>quem não vai, mas apoia</strong>, na edição de <strong>" + PARTY_YEAR + "</strong>. Ele aparece na aba “Quem já confirmou” em alguns segundos — se não aparecer de primeira, toque em “Atualizar lista” por lá."
+                : "✅ Pronto! Seu nome foi enviado para a lista oficial de <strong>quem vai à festa</strong>, na edição de <strong>" + PARTY_YEAR + "</strong>. Ele aparece na aba “Quem já confirmou” em alguns segundos — se não aparecer de primeira, toque em “Atualizar lista” por lá.";
+              setTimeout(function () { loadDriveList(); }, 1800);
+              setTimeout(function () { loadDriveList(); }, 6000);
+            }
+            function onSendError() {
+              if (submitBtn) { submitBtn.disabled = false; }
+              submitLabel.textContent = originalLabel;
+              noteEl.innerHTML = "Seu pergaminho foi gerado, mas não deu para enviar o nome automaticamente agora. Toque em <strong>Ver as listas</strong> e depois em <strong>Atualizar lista</strong> para conferir — se seu nome não estiver lá, avise o organizador e mande o pergaminho para ele incluir.";
+            }
+            if (driveSendPromise && typeof driveSendPromise.then === "function") {
+              driveSendPromise.then(onSent, onSendError);
+            } else {
+              onSent();
+            }
             var slug = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
               .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
             downloadBtn.setAttribute("download", "pergaminho-" + (slug || "convidado") + "-aniversario-do-adrik.png");
