@@ -239,6 +239,12 @@
         font-size: 0.94rem; line-height: 1.6; margin: 0; min-height: 120px;
       }
       .list-note { color: var(--ink-soft); font-size: 0.92rem; margin: 14px 0 0; }
+      .list-source {
+        background: var(--accent-soft); border: 1px solid var(--line); border-radius: 12px;
+        padding: 12px 14px; margin: 0 0 16px; font-size: 0.95rem; color: var(--ink-soft);
+      }
+      .list-source a { color: var(--gold); font-weight: 700; }
+      .list-toolbar .btn { flex: 0 1 auto; }
       .list-section { margin-top: 22px; }
       .list-section:first-of-type { margin-top: 6px; }
       .list-section h3 {
@@ -523,7 +529,7 @@
               <canvas id="pergaminho" width="1400" height="1120"></canvas>
             </div>
             <div class="added-note" id="addedNote">
-              <p id="addedNoteText">✅ Seu nome entrou na lista de quem vai à festa, na edição de <strong data-party-year>2026</strong>, neste aparelho.</p>
+              <p id="addedNoteText">✅ Seu pergaminho foi gerado! Mande ele para o organizador para seu nome entrar na lista oficial de quem vai à festa, na edição de <strong data-party-year>2026</strong>.</p>
               <button class="btn btn-navy" id="goListBtn" type="button">Ver as listas</button>
             </div>
             <div class="btn-row" style="max-width:640px;margin-left:auto;margin-right:auto;">
@@ -542,18 +548,20 @@
         <section class="block">
           <h2 class="sec" style="text-align:center;">Quem já confirmou</h2>
           <p class="sec-sub" style="text-align:center;margin-left:auto;margin-right:auto;">
-            Duas listas separadas, por ano: quem vai à festa e quem não vai conseguir ir, mas deixou o apoio registrado. Escolha o ano e baixe o texto com as duas listas para guardar ou mandar no grupo.
+            As listas oficiais ficam em um único arquivo no Google Drive, separado por ano — e o site lê esse arquivo toda vez que abre. Escolha um ano ou <strong>todos os anos</strong> e baixe o texto gerado a partir dele para guardar ou mandar no grupo.
           </p>
 
           <div class="list-card">
+            <p class="list-source" id="listSource">Carregando a lista oficial do Google Drive…</p>
             <div class="list-toolbar">
               <div class="grow">
                 <label for="listYearSelect">Ano da festa</label>
                 <select id="listYearSelect"></select>
               </div>
+              <button class="btn btn-ghost" id="refreshListBtn" type="button">Atualizar lista</button>
               <a class="btn btn-navy" id="downloadListBtn" href="#" download="lista-confirmados-adrik.txt">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
-                Baixar as duas listas (.txt)
+                Baixar a lista (.txt)
               </a>
             </div>
             <p class="list-summary" id="listSummary"></p>
@@ -570,7 +578,7 @@
               <pre class="list-text" id="guestListSupport">Carregando…</pre>
             </div>
 
-            <p class="list-note">As listas ficam salvas neste aparelho e neste navegador: cada convidado vê e baixa as listas das confirmações e apoios feitos aqui. Para juntar tudo, é só cada um baixar o .txt e mandar no grupo.</p>
+            <p class="list-note">A lista oficial é uma só para todo mundo: ela vem do arquivo <strong>“Lista Presenças - Aniversário do Adrik.txt”</strong> no Google Drive, que só o organizador edita, direto no Drive. O site apenas lê o arquivo — por isso, um nome novo aparece aqui depois que o organizador inclui ele no arquivo. Confirmou presença? Gere seu pergaminho na aba “Confirmar presença” e mande para o organizador.</p>
           </div>
         </section>
       </div>
@@ -894,117 +902,284 @@
           pctx.fillText("Documento festivo nº " + docNum + " · Casa Branca · Festa do Branco · Edição " + PARTY_YEAR, cx, H - 118);
         }
 
-        /* ---------- Listas por ano: quem vai + quem não vai, mas apoia ---------- */
-        var STORAGE_KEY = "adrik-confirmados-por-ano-v1";
+        /* ---------- Lista oficial no Google Drive (arquivo único, separado por ano) ----------
+           O site apenas LÊ esse mesmo arquivo toda vez que abre — quem edita é só
+           o dono, direto no Drive. O formato aceito funciona para qualquer ano,
+           sem limite (2026, 2027, 2029, 2030, daqui a 20 anos...):
+             == 2026 ==
+             Quem vai à festa:
+             - Nome do convidado
+             Quem não vai, mas apoia:
+             - Nome de quem apoia
+        */
+        var DRIVE_FILE_ID = "19N8te9D1qhZul3BF9WsEJiFLm9vqr9CO";
+        var DRIVE_VIEW_URL = "https://drive.google.com/file/d/19N8te9D1qhZul3BF9WsEJiFLm9vqr9CO/view?usp=drivesdk";
+        var DRIVE_DOWNLOAD_URLS = [
+          "https://drive.google.com/uc?export=download&id=19N8te9D1qhZul3BF9WsEJiFLm9vqr9CO",
+          "https://drive.usercontent.google.com/download?id=19N8te9D1qhZul3BF9WsEJiFLm9vqr9CO&export=download"
+        ];
         var listYearSelect = document.getElementById("listYearSelect");
         var guestListGoing = document.getElementById("guestListGoing");
         var guestListSupport = document.getElementById("guestListSupport");
         var goingCountEl = document.getElementById("goingCount");
         var supportCountEl = document.getElementById("supportCount");
         var listSummary = document.getElementById("listSummary");
+        var listSource = document.getElementById("listSource");
         var downloadListBtn = document.getElementById("downloadListBtn");
+        var refreshListBtn = document.getElementById("refreshListBtn");
         var listBlobUrl = null;
 
-        function guestStatus(g) { return g && g.status === "apoia" ? "apoia" : "vai"; }
-        function loadGuests() {
-          try {
-            var raw = localStorage.getItem(STORAGE_KEY);
-            var data = raw ? JSON.parse(raw) : {};
-            return (data && typeof data === "object") ? data : {};
-          } catch (e) { return {}; }
+        var driveData = {}; /* { "2026": { going: [nomes], support: [nomes] }, ... } */
+        var driveState = "loading"; /* loading | ok | error */
+        var driveLoadedAt = null;
+        var currentListSelection = String(PARTY_YEAR); /* ano (texto) ou "all" */
+
+        function ensureYearEntry(data, year) {
+          if (!data[year]) { data[year] = { going: [], support: [] }; }
+          return data[year];
         }
-        function saveGuests(data) {
-          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) { /* sem armazenamento neste navegador */ }
+        function cleanDriveName(raw) {
+          var name = raw.replace(/^[-•*·–—]\s*/, "").replace(/^\d+\s*[.)\-]\s*/, "").trim();
+          name = name.replace(/\s*[—–-]\s*n[aã]o vai,?\s*mas apoia\.?$/i, "").trim();
+          return name;
         }
-        function addGuest(year, name, companions, status) {
-          var data = loadGuests();
-          var key = String(year);
-          if (!Array.isArray(data[key])) { data[key] = []; }
-          var st = status === "apoia" ? "apoia" : "vai";
-          data[key].push({ name: name, companions: st === "apoia" ? 0 : (companions || 0), status: st, at: new Date().toISOString() });
-          saveGuests(data);
-          return data[key];
+        function isPlaceholderLine(name) {
+          if (!name) { return true; }
+          if (/^\(.*\)$/.test(name)) { return true; }
+          if (/^(ningu[ée]m|nenhum|nenhuma|ainda\s+ningu[ée]m.*|[-–—]+)$/i.test(name)) { return true; }
+          return false;
         }
-        function splitEntries(entries) {
-          var going = [], support = [];
-          (entries || []).forEach(function (g) {
-            if (guestStatus(g) === "apoia") { support.push(g); } else { going.push(g); }
+        function parseDriveText(text) {
+          var data = {};
+          var currentYear = null, currentList = null;
+          String(text || "").split(/\r?\n/).forEach(function (rawLine) {
+            var line = rawLine.trim();
+            if (!line) { return; }
+            var ym = line.match(/^=+\s*(\d{4})\s*=+$/);
+            if (ym) {
+              currentYear = ym[1];
+              ensureYearEntry(data, currentYear);
+              currentList = null;
+              return;
+            }
+            if (/^quem\s+vai/i.test(line)) { currentList = "going"; return; }
+            if (/^quem\s+n[aã]o\s+vai/i.test(line)) { currentList = "support"; return; }
+            if (!currentYear || !currentList) { return; }
+            var name = cleanDriveName(line);
+            if (isPlaceholderLine(name)) { return; }
+            data[currentYear][currentList].push(name);
           });
-          return { going: going, support: support };
+          return data;
         }
-        function goingListLines(going) {
-          if (!going.length) { return ["Ainda ninguém confirmou presença nesta lista."]; }
-          return going.map(function (g, i) {
-            var extra = g.companions > 0 ? " (+" + g.companions + (g.companions === 1 ? " acompanhante" : " acompanhantes") + ")" : "";
-            return (i + 1) + ". " + g.name + extra;
+        function driveYears() {
+          var years = Object.keys(driveData).map(function (k) { return parseInt(k, 10); })
+            .filter(function (n) { return !isNaN(n); });
+          if (years.indexOf(PARTY_YEAR) === -1) { years.push(PARTY_YEAR); }
+          years.sort(function (a, b) { return a - b; });
+          return years;
+        }
+        function companionsOf(entry) {
+          var m = String(entry).match(/\(\s*\+\s*(\d+)/);
+          return m ? parseInt(m[1], 10) || 0 : 0;
+        }
+        function yearEntry(year) {
+          return driveData[String(year)] || { going: [], support: [] };
+        }
+        function numberedLines(names, emptyMsg) {
+          if (!names.length) { return [emptyMsg]; }
+          return names.map(function (n, i) { return (i + 1) + ". " + n; });
+        }
+        function groupedLines(kind, emptyMsg) {
+          var lines = [];
+          driveYears().forEach(function (y) {
+            lines.push("— Festa de " + y + " —");
+            var names = yearEntry(y)[kind];
+            if (names.length) {
+              names.forEach(function (n, i) { lines.push((i + 1) + ". " + n); });
+            } else {
+              lines.push("(" + emptyMsg + ")");
+            }
+            lines.push("");
           });
+          while (lines.length && lines[lines.length - 1] === "") { lines.pop(); }
+          return lines;
         }
-        function supportListLines(support) {
-          if (!support.length) { return ["Ainda ninguém registrou apoio nesta lista."]; }
-          return support.map(function (g, i) { return (i + 1) + ". " + g.name + " — não vai, mas apoia"; });
-        }
-        function buildListText(year, entries) {
+        function yearHeaderLines(year) {
           var wd = new Date(year, 11, 27).toLocaleDateString("pt-BR", { weekday: "long" });
           wd = wd.charAt(0).toUpperCase() + wd.slice(1);
-          var parts = splitEntries(entries);
-          var totalPeople = parts.going.reduce(function (sum, g) { return sum + 1 + (g.companions || 0); }, 0);
-          var lines = [];
-          lines.push("ANIVERSÁRIO DO ADRIK " + year + " — LISTAS DA FESTA");
-          lines.push("Adrik, o Branco · Branquelo");
-          lines.push(wd + ", 27 de dezembro de " + year + " · a partir das 14h · Casa Branca (casa do Branco)");
-          lines.push("Atualizada em " + new Date().toLocaleDateString("pt-BR") + " às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
+          return [
+            "ANIVERSÁRIO DO ADRIK " + year + " — LISTAS DA FESTA",
+            "Adrik, o Branco · Branquelo",
+            wd + ", 27 de dezembro de " + year + " · a partir das 14h · Casa Branca (casa do Branco)"
+          ];
+        }
+        function yearTextLines(year) {
+          var entry = yearEntry(year);
+          var totalPeople = entry.going.reduce(function (sum, n) { return sum + 1 + companionsOf(n); }, 0);
+          var lines = yearHeaderLines(year);
           lines.push("");
           lines.push("==================================================");
-          lines.push("LISTA 1 — QUEM VAI À FESTA (" + parts.going.length + ")");
+          lines.push("LISTA 1 — QUEM VAI À FESTA (" + entry.going.length + ")");
           lines.push("==================================================");
-          goingListLines(parts.going).forEach(function (l) { lines.push(l); });
+          numberedLines(entry.going, "Ainda ninguém confirmou presença nesta lista.").forEach(function (l) { lines.push(l); });
           lines.push("");
-          lines.push("Total da Lista 1: " + parts.going.length + (parts.going.length === 1 ? " confirmação" : " confirmações") + " · " + totalPeople + (totalPeople === 1 ? " pessoa" : " pessoas") + " na festa, contando acompanhantes");
+          lines.push("Total da Lista 1: " + entry.going.length + (entry.going.length === 1 ? " confirmação" : " confirmações") + " · " + totalPeople + (totalPeople === 1 ? " pessoa" : " pessoas") + " na festa, contando acompanhantes");
           lines.push("");
           lines.push("==================================================");
-          lines.push("LISTA 2 — QUEM NÃO VAI, MAS APOIA (" + parts.support.length + ")");
+          lines.push("LISTA 2 — QUEM NÃO VAI, MAS APOIA (" + entry.support.length + ")");
           lines.push("==================================================");
           lines.push("Não poderá ir, mas deixou o apoio registrado.");
-          supportListLines(parts.support).forEach(function (l) { lines.push(l); });
+          numberedLines(entry.support, "Ainda ninguém registrou apoio nesta lista.").forEach(function (l) { lines.push(l); });
           lines.push("");
-          lines.push("Total da Lista 2: " + parts.support.length + (parts.support.length === 1 ? " apoio registrado" : " apoios registrados"));
-          return lines.join("\n");
+          lines.push("Total da Lista 2: " + entry.support.length + (entry.support.length === 1 ? " apoio registrado" : " apoios registrados"));
+          return lines;
         }
-        function renderGuestList(year) {
-          var data = loadGuests();
-          var years = Object.keys(data).map(function (k) { return parseInt(k, 10); }).filter(function (n) { return !isNaN(n); });
-          if (years.indexOf(PARTY_YEAR) === -1) { years.push(PARTY_YEAR); }
-          if (years.indexOf(year) === -1) { years.push(year); }
-          years.sort(function (a, b) { return a - b; });
-          listYearSelect.innerHTML = "";
-          years.forEach(function (y) {
-            var opt = document.createElement("option");
-            opt.value = y; opt.textContent = "Festa de " + y + (y === PARTY_YEAR ? " (edição atual)" : "");
-            listYearSelect.appendChild(opt);
-          });
-          listYearSelect.value = String(year);
-          var entries = Array.isArray(data[String(year)]) ? data[String(year)] : [];
-          var parts = splitEntries(entries);
-          var totalPeople = parts.going.reduce(function (sum, g) { return sum + 1 + (g.companions || 0); }, 0);
-          goingCountEl.textContent = parts.going.length + (parts.going.length === 1 ? " pessoa" : " pessoas");
-          supportCountEl.textContent = parts.support.length + (parts.support.length === 1 ? " pessoa" : " pessoas");
-          guestListGoing.textContent = goingListLines(parts.going).join("\n");
-          guestListSupport.textContent = supportListLines(parts.support).join("\n");
-          if (!entries.length) {
-            listSummary.innerHTML = "Nenhum registro para <strong>" + year + "</strong> neste aparelho ainda — nem presença, nem apoio.";
-          } else {
-            listSummary.innerHTML = "Para <strong>" + year + "</strong> neste aparelho: <strong>" + parts.going.length + "</strong> " + (parts.going.length === 1 ? "confirmou presença" : "confirmaram presença") + " (<strong>" + totalPeople + "</strong> " + (totalPeople === 1 ? "pessoa" : "pessoas") + " na festa, com acompanhantes) · <strong>" + parts.support.length + "</strong> " + (parts.support.length === 1 ? "não vai, mas apoia" : "não vão, mas apoiam") + ".";
+        function buildListText(selection) {
+          var stamp = "Lista lida do arquivo oficial no Google Drive em " +
+            new Date().toLocaleDateString("pt-BR") + " às " +
+            new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + ".";
+          if (selection === "all") {
+            var lines = [
+              "ANIVERSÁRIO DO ADRIK — LISTAS DE TODOS OS ANOS",
+              "Adrik, o Branco · Branquelo · Casa Branca (casa do Branco)",
+              stamp,
+              ""
+            ];
+            driveYears().forEach(function (y) {
+              yearTextLines(y).forEach(function (l) { lines.push(l); });
+              lines.push("");
+              lines.push("**************************************************");
+              lines.push("");
+            });
+            return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
           }
-          var text = buildListText(year, entries);
+          var year = parseInt(selection, 10) || PARTY_YEAR;
+          var out = yearTextLines(year);
+          out.splice(3, 0, stamp);
+          return out.join("\n") + "\n";
+        }
+        function updateDownload(selection) {
+          var text = buildListText(selection);
           if (listBlobUrl) { URL.revokeObjectURL(listBlobUrl); }
           listBlobUrl = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
           downloadListBtn.href = listBlobUrl;
-          downloadListBtn.setAttribute("download", "listas-aniversario-adrik-" + year + ".txt");
+          downloadListBtn.setAttribute("download", selection === "all"
+            ? "listas-aniversario-adrik-todos-os-anos.txt"
+            : "listas-aniversario-adrik-" + selection + ".txt");
+        }
+        function renderGuestList(selection) {
+          if (selection === undefined || selection === null || selection === "") {
+            selection = currentListSelection;
+          }
+          currentListSelection = selection === "all" ? "all" : String(parseInt(selection, 10) || PARTY_YEAR);
+
+          /* Monta o seletor: "Todos os anos" + cada ano encontrado no arquivo
+             (qualquer ano, sem limite) + o ano da edição atual. */
+          listYearSelect.innerHTML = "";
+          var allOpt = document.createElement("option");
+          allOpt.value = "all"; allOpt.textContent = "Todos os anos";
+          listYearSelect.appendChild(allOpt);
+          driveYears().forEach(function (y) {
+            var opt = document.createElement("option");
+            opt.value = String(y);
+            opt.textContent = "Festa de " + y + (y === PARTY_YEAR ? " (edição atual)" : "");
+            listYearSelect.appendChild(opt);
+          });
+          listYearSelect.value = currentListSelection;
+
+          if (driveState === "loading") {
+            listSource.textContent = "Carregando a lista oficial do Google Drive…";
+            listSummary.textContent = "Buscando a lista oficial no arquivo do Google Drive…";
+            guestListGoing.textContent = "Carregando…";
+            guestListSupport.textContent = "Carregando…";
+            goingCountEl.textContent = "…";
+            supportCountEl.textContent = "…";
+            updateDownload(currentListSelection);
+            return;
+          }
+          if (driveState === "error") {
+            listSource.innerHTML = "Não foi possível ler o arquivo da lista agora. Toque em <strong>Atualizar lista</strong> para tentar de novo, ou " +
+              '<a href="' + DRIVE_VIEW_URL + '" target="_blank" rel="noopener">abra o arquivo no Google Drive</a>.';
+            listSummary.textContent = "A lista oficial não carregou neste momento — o arquivo continua guardado no Google Drive do organizador.";
+            guestListGoing.textContent = "Não foi possível carregar a lista agora.";
+            guestListSupport.textContent = "Não foi possível carregar a lista agora.";
+            goingCountEl.textContent = "0 pessoas";
+            supportCountEl.textContent = "0 pessoas";
+            updateDownload(currentListSelection);
+            return;
+          }
+
+          var when = driveLoadedAt
+            ? driveLoadedAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+            : "";
+          listSource.innerHTML = "Lista oficial lida do arquivo no Google Drive (somente leitura)" +
+            (when ? " às " + when : "") + ' · <a href="' + DRIVE_VIEW_URL + '" target="_blank" rel="noopener">Abrir o arquivo</a>' +
+            " · Só o organizador edita os nomes, direto no Drive.";
+
+          if (currentListSelection === "all") {
+            var totals = driveYears().reduce(function (acc, y) {
+              var e = yearEntry(y);
+              acc.going += e.going.length; acc.support += e.support.length;
+              return acc;
+            }, { going: 0, support: 0 });
+            goingCountEl.textContent = totals.going + (totals.going === 1 ? " pessoa" : " pessoas");
+            supportCountEl.textContent = totals.support + (totals.support === 1 ? " pessoa" : " pessoas");
+            guestListGoing.textContent = groupedLines("going", "ninguém nesta lista neste ano").join("\n");
+            guestListSupport.textContent = groupedLines("support", "ninguém nesta lista neste ano").join("\n");
+            listSummary.innerHTML = "Somando <strong>todos os anos</strong> do arquivo: <strong>" + totals.going + "</strong> " +
+              (totals.going === 1 ? "confirmou presença" : "confirmaram presença") + " · <strong>" + totals.support + "</strong> " +
+              (totals.support === 1 ? "não vai, mas apoia" : "não vão, mas apoiam") + ".";
+          } else {
+            var year = parseInt(currentListSelection, 10) || PARTY_YEAR;
+            var entry = yearEntry(year);
+            var totalPeople = entry.going.reduce(function (sum, n) { return sum + 1 + companionsOf(n); }, 0);
+            goingCountEl.textContent = entry.going.length + (entry.going.length === 1 ? " pessoa" : " pessoas");
+            supportCountEl.textContent = entry.support.length + (entry.support.length === 1 ? " pessoa" : " pessoas");
+            guestListGoing.textContent = numberedLines(entry.going, "Ainda ninguém confirmou presença nesta lista.").join("\n");
+            guestListSupport.textContent = numberedLines(entry.support, "Ainda ninguém registrou apoio nesta lista.").join("\n");
+            if (!entry.going.length && !entry.support.length) {
+              listSummary.innerHTML = "Nenhum nome no arquivo para <strong>" + year + "</strong> ainda — nem presença, nem apoio.";
+            } else {
+              listSummary.innerHTML = "Para <strong>" + year + "</strong>, direto do arquivo: <strong>" + entry.going.length + "</strong> " +
+                (entry.going.length === 1 ? "confirmou presença" : "confirmaram presença") + " (<strong>" + totalPeople + "</strong> " +
+                (totalPeople === 1 ? "pessoa" : "pessoas") + " na festa, com acompanhantes) · <strong>" + entry.support.length + "</strong> " +
+                (entry.support.length === 1 ? "não vai, mas apoia" : "não vão, mas apoiam") + ".";
+            }
+          }
+          updateDownload(currentListSelection);
+        }
+        function loadDriveList() {
+          driveState = "loading";
+          renderGuestList(currentListSelection);
+          function tryNext(idx) {
+            if (idx >= DRIVE_DOWNLOAD_URLS.length) {
+              driveState = "error";
+              renderGuestList(currentListSelection);
+              return;
+            }
+            var url = DRIVE_DOWNLOAD_URLS[idx] + "&_ts=" + Date.now();
+            fetch(url, { cache: "no-store" }).then(function (res) {
+              if (!res.ok) { throw new Error("http " + res.status); }
+              return res.text();
+            }).then(function (text) {
+              var trimmed = String(text || "").trim();
+              if (!trimmed || trimmed.charAt(0) === "<" || !/={2,}\s*\d{4}\s*={2,}/.test(trimmed)) {
+                throw new Error("formato inesperado");
+              }
+              driveData = parseDriveText(trimmed);
+              driveState = "ok";
+              driveLoadedAt = new Date();
+              renderGuestList(currentListSelection);
+            }).catch(function () { tryNext(idx + 1); });
+          }
+          tryNext(0);
         }
         listYearSelect.addEventListener("change", function () {
-          renderGuestList(parseInt(listYearSelect.value, 10) || PARTY_YEAR);
+          renderGuestList(listYearSelect.value);
         });
+        refreshListBtn.addEventListener("click", function () { loadDriveList(); });
         renderGuestList(PARTY_YEAR);
+        loadDriveList();
 
         /* ---------- Presente via Pix ----------
            A chave Pix fica apenas nesta constante, usada pelo botão de copiar.
@@ -1077,15 +1252,14 @@
 
           function render() {
             drawPergaminho(name, companions, status);
-            addGuest(PARTY_YEAR, name, companions, status);
             renderGuestList(PARTY_YEAR);
             document.getElementById("pergTitle").textContent = isSupport ? "Seu apoio foi registrado! 💛" : "Seu pergaminho está pronto! 🎉";
             document.getElementById("pergDesc").textContent = isSupport
               ? "Baixe a imagem e guarde de lembrança — ou mande no grupo para todo mundo saber que, mesmo sem poder ir, você apoia o Branco."
               : "Baixe a imagem e guarde de lembrança — ou mande no grupo para todo mundo saber que você vai.";
             document.getElementById("addedNoteText").innerHTML = isSupport
-              ? "💛 Seu nome entrou na lista de <strong>quem não vai, mas apoia</strong>, na edição de <strong>" + PARTY_YEAR + "</strong>, neste aparelho."
-              : "✅ Seu nome entrou na lista de <strong>quem vai à festa</strong>, na edição de <strong>" + PARTY_YEAR + "</strong>, neste aparelho.";
+              ? "💛 Seu apoio foi registrado no pergaminho! Mande ele para o organizador para seu nome entrar na lista oficial de <strong>quem não vai, mas apoia</strong>, na edição de <strong>" + PARTY_YEAR + "</strong>."
+              : "✅ Seu pergaminho foi gerado! Mande ele para o organizador para seu nome entrar na lista oficial de <strong>quem vai à festa</strong>, na edição de <strong>" + PARTY_YEAR + "</strong>.";
             document.getElementById("addedNote").classList.add("show");
             var slug = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
               .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
