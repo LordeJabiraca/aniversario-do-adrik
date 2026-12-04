@@ -188,11 +188,11 @@
       .field { margin-bottom: 18px; }
       label.flabel { display: block; font-weight: 700; margin-bottom: 7px; }
       label.flabel .opt { color: var(--ink-soft); font-weight: 400; font-size: 0.92rem; }
-      input[type="text"], select {
+      input[type="text"], input[type="number"], select {
         width: 100%; border: 1.5px solid var(--line); border-radius: 10px;
         background: var(--bg); color: var(--ink); padding: 11px 14px;
       }
-      input[type="text"]::placeholder { color: var(--ink-soft); opacity: 0.75; }
+      input[type="text"]::placeholder, input[type="number"]::placeholder { color: var(--ink-soft); opacity: 0.75; }
       .hint { color: var(--ink-soft); font-size: 0.92rem; margin: 6px 0 0; }
       .field-error { color: var(--error); font-weight: 600; font-size: 0.95rem; margin: 7px 0 0; display: none; }
       fieldset.field { border: 0; padding: 0; margin: 0 0 18px; min-width: 0; }
@@ -244,6 +244,15 @@
         padding: 12px 14px; margin: 0 0 16px; font-size: 0.95rem; color: var(--ink-soft);
       }
       .list-toolbar .btn { flex: 0 1 auto; }
+      .year-type-row { display: flex; gap: 8px; align-items: stretch; }
+      .year-type-row input[type="number"] { flex: 1 1 auto; min-width: 0; }
+      .year-type-row .btn { flex: 0 0 auto; white-space: nowrap; }
+      .year-error {
+        display: none; color: var(--error); font-weight: 600;
+        font-size: 0.92rem; margin: 7px 0 0; line-height: 1.4;
+      }
+      .year-error.show { display: block; }
+      .year-hint { color: var(--ink-soft); font-size: 0.88rem; margin: 6px 0 0; }
       .list-section { margin-top: 22px; }
       .list-section:first-of-type { margin-top: 6px; }
       .list-section h3 {
@@ -574,7 +583,7 @@
         <section class="block">
           <h2 class="sec" style="text-align:center;">Quem já confirmou</h2>
           <p class="sec-sub" style="text-align:center;margin-left:auto;margin-right:auto;">
-            As listas oficiais são separadas por ano e atualizadas automaticamente quando alguém confirma presença. Escolha um ano ou <strong>todos os anos</strong> e baixe o texto para guardar ou mandar no grupo.
+            As listas oficiais são separadas por ano e atualizadas automaticamente quando alguém confirma presença. Escolha <strong>todos os anos</strong>, o ano atual no seletor, ou <strong>digite o ano que quer ver (2026 a 2227)</strong> e toque em Ver. Ao baixar em “Todos os anos”, o arquivo de texto traz as seções de todos os anos, de 2026 até 2227.
           </p>
 
           <div class="list-card">
@@ -583,6 +592,15 @@
               <div class="grow">
                 <label for="listYearSelect">Ano da festa</label>
                 <select id="listYearSelect"></select>
+              </div>
+              <div class="grow">
+                <label for="listYearInput">Ou digite o ano que quer ver</label>
+                <div class="year-type-row">
+                  <input type="number" id="listYearInput" min="2026" max="2227" step="1" inputmode="numeric" placeholder="Ex.: 2027" aria-describedby="listYearError listYearHint" />
+                  <button class="btn btn-navy" id="applyYearBtn" type="button">Ver</button>
+                </div>
+                <p class="year-hint" id="listYearHint">Vale qualquer ano de 2026 a 2227.</p>
+                <p class="year-error" id="listYearError" role="alert">Digite um ano entre 2026 e 2227 para ver a lista desse ano.</p>
               </div>
               <button class="btn btn-ghost" id="refreshListBtn" type="button">Atualizar lista</button>
               <a class="btn btn-navy" id="downloadListBtn" href="#" download="lista-confirmados-adrik.txt">
@@ -999,7 +1017,12 @@
           "https://drive.usercontent.google.com/download?id=19N8te9D1qhZul3BF9WsEJiFLm9vqr9CO&export=download",
           "https://drive.google.com/uc?export=download&id=19N8te9D1qhZul3BF9WsEJiFLm9vqr9CO"
         ];
+        var MIN_LIST_YEAR = 2026;
+        var MAX_LIST_YEAR = 2227;
         var listYearSelect = document.getElementById("listYearSelect");
+        var listYearInput = document.getElementById("listYearInput");
+        var applyYearBtn = document.getElementById("applyYearBtn");
+        var listYearError = document.getElementById("listYearError");
         var guestListGoing = document.getElementById("guestListGoing");
         var guestListSupport = document.getElementById("guestListSupport");
         var goingCountEl = document.getElementById("goingCount");
@@ -1059,6 +1082,28 @@
           years.sort(function (a, b) { return a - b; });
           return years;
         }
+        function allYearsRange() {
+          var years = [];
+          for (var y = MIN_LIST_YEAR; y <= MAX_LIST_YEAR; y++) { years.push(y); }
+          return years;
+        }
+        function yearsWithEntries() {
+          return driveYears().filter(function (y) {
+            var e = yearEntry(y);
+            return e.going.length || e.support.length;
+          });
+        }
+        function isValidListYear(n) {
+          return Number.isInteger(n) && n >= MIN_LIST_YEAR && n <= MAX_LIST_YEAR;
+        }
+        function showYearError() {
+          if (listYearError) { listYearError.classList.add("show"); }
+          if (listYearInput) { listYearInput.setAttribute("aria-invalid", "true"); }
+        }
+        function hideYearError() {
+          if (listYearError) { listYearError.classList.remove("show"); }
+          if (listYearInput) { listYearInput.removeAttribute("aria-invalid"); }
+        }
         function companionsOf(entry) {
           var m = String(entry).match(/\(\s*\+\s*(\d+)/);
           return m ? parseInt(m[1], 10) || 0 : 0;
@@ -1072,7 +1117,9 @@
         }
         function groupedLines(kind, emptyMsg) {
           var lines = [];
-          driveYears().forEach(function (y) {
+          var displayYears = yearsWithEntries();
+          if (!displayYears.length) { displayYears = [PARTY_YEAR]; }
+          displayYears.forEach(function (y) {
             lines.push("— Festa de " + y + " —");
             var names = yearEntry(y)[kind];
             if (names.length) {
@@ -1121,12 +1168,12 @@
             new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + ".";
           if (selection === "all") {
             var lines = [
-              "ANIVERSÁRIO DO ADRIK — LISTAS DE TODOS OS ANOS",
+              "ANIVERSÁRIO DO ADRIK — LISTAS DE TODOS OS ANOS (" + MIN_LIST_YEAR + " A " + MAX_LIST_YEAR + ")",
               "Adrik, o Branco · Branquelo · Casa Branca (casa do Branco)",
               stamp,
               ""
             ];
-            driveYears().forEach(function (y) {
+            allYearsRange().forEach(function (y) {
               yearTextLines(y).forEach(function (l) { lines.push(l); });
               lines.push("");
               lines.push("**************************************************");
@@ -1154,19 +1201,37 @@
           }
           currentListSelection = selection === "all" ? "all" : String(parseInt(selection, 10) || PARTY_YEAR);
 
-          /* Monta o seletor: "Todos os anos" + cada ano encontrado no arquivo
-             (qualquer ano, sem limite) + o ano da edição atual. */
+          /* Monta o seletor: "Todos os anos" + o ano da edição atual +
+             anos que já têm nomes no arquivo + o ano digitado (se houver).
+             Não lista os 202 anos de 2026 a 2227 um por um — qualquer ano
+             desse intervalo é acessível pelo campo de digitar ao lado. */
           listYearSelect.innerHTML = "";
           var allOpt = document.createElement("option");
           allOpt.value = "all"; allOpt.textContent = "Todos os anos";
           listYearSelect.appendChild(allOpt);
-          driveYears().forEach(function (y) {
-            var opt = document.createElement("option");
-            opt.value = String(y);
-            opt.textContent = "Festa de " + y + (y === PARTY_YEAR ? " (edição atual)" : "");
-            listYearSelect.appendChild(opt);
-          });
+          var selectorYears = {};
+          selectorYears[PARTY_YEAR] = true;
+          yearsWithEntries().forEach(function (y) { selectorYears[y] = true; });
+          if (currentListSelection !== "all") {
+            var selYearNum = parseInt(currentListSelection, 10);
+            if (isValidListYear(selYearNum)) { selectorYears[selYearNum] = true; }
+          }
+          Object.keys(selectorYears).map(function (k) { return parseInt(k, 10); })
+            .sort(function (a, b) { return a - b; })
+            .forEach(function (y) {
+              var opt = document.createElement("option");
+              opt.value = String(y);
+              var isTyped = currentListSelection !== "all" && y === parseInt(currentListSelection, 10) && y !== PARTY_YEAR;
+              opt.textContent = "Festa de " + y + (y === PARTY_YEAR ? " (edição atual)" : (isTyped ? " (ano digitado)" : ""));
+              listYearSelect.appendChild(opt);
+            });
           listYearSelect.value = currentListSelection;
+          /* Sincroniza o campo de digitar sem apagar o que a pessoa
+             está digitando: só preenche quando a seleção veio do seletor
+             ou de outro botão, nunca durante a própria digitação. */
+          if (listYearInput && document.activeElement !== listYearInput) {
+            listYearInput.value = currentListSelection === "all" ? "" : currentListSelection;
+          }
 
           if (driveState === "loading") {
             listSource.textContent = "Carregando a lista oficial…";
@@ -1207,7 +1272,7 @@
             guestListSupport.textContent = groupedLines("support", "ninguém nesta lista neste ano").join("\n");
             listSummary.innerHTML = "Somando <strong>todos os anos</strong> do arquivo: <strong>" + totals.going + "</strong> " +
               (totals.going === 1 ? "confirmou presença" : "confirmaram presença") + " · <strong>" + totals.support + "</strong> " +
-              (totals.support === 1 ? "não vai, mas apoia" : "não vão, mas apoiam") + ".";
+              (totals.support === 1 ? "não vai, mas apoia" : "não vão, mas apoiam") + ". Abaixo aparecem só os anos com nomes; no arquivo baixado entram todos os anos, de <strong>2026 a 2227</strong>.";
           } else {
             var year = parseInt(currentListSelection, 10) || PARTY_YEAR;
             var entry = yearEntry(year);
@@ -1255,8 +1320,45 @@
           tryNext(0);
         }
         listYearSelect.addEventListener("change", function () {
+          hideYearError();
+          if (listYearInput) {
+            listYearInput.value = listYearSelect.value === "all" ? "" : listYearSelect.value;
+          }
           renderGuestList(listYearSelect.value);
         });
+        function applyTypedYear(showError) {
+          if (!listYearInput) { return false; }
+          var raw = String(listYearInput.value || "").trim();
+          var year = /^\d{4}$/.test(raw) ? parseInt(raw, 10) : NaN;
+          if (!isValidListYear(year)) {
+            if (showError) { showYearError(); listYearInput.focus(); }
+            return false;
+          }
+          hideYearError();
+          renderGuestList(String(year));
+          return true;
+        }
+        if (applyYearBtn) {
+          applyYearBtn.addEventListener("click", function () { applyTypedYear(true); });
+        }
+        if (listYearInput) {
+          listYearInput.addEventListener("keydown", function (ev) {
+            if (ev.key === "Enter") { ev.preventDefault(); applyTypedYear(true); }
+          });
+          listYearInput.addEventListener("input", function () {
+            hideYearError();
+            var raw = String(listYearInput.value || "").trim();
+            /* Aplica ao digitar assim que um ano completo e válido (4 dígitos) é digitado */
+            if (/^\d{4}$/.test(raw)) {
+              var year = parseInt(raw, 10);
+              if (isValidListYear(year)) { renderGuestList(String(year)); }
+            }
+          });
+          listYearInput.addEventListener("blur", function () {
+            var raw = String(listYearInput.value || "").trim();
+            if (raw && !(/^\d{4}$/.test(raw) && isValidListYear(parseInt(raw, 10)))) { showYearError(); }
+          });
+        }
         refreshListBtn.addEventListener("click", function () { loadDriveList(); });
         renderGuestList(PARTY_YEAR);
         loadDriveList();
