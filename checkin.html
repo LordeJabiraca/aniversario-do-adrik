@@ -307,6 +307,118 @@
       }
       .next-hint.show { display: block; }
 
+      /* Quem já chegou */
+      .arrived-section {
+        margin-top: 28px;
+        border-top: 1px solid var(--card-border);
+        padding-top: 22px;
+        text-align: left;
+      }
+      .arrived-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 4px;
+      }
+      .arrived-head h3 {
+        margin: 0 0 4px;
+        font-size: 1.08rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        color: var(--ink);
+      }
+      .arrived-count {
+        margin: 0;
+        color: var(--ink-soft);
+        font-size: 0.94rem;
+        font-weight: 600;
+        line-height: 1.4;
+      }
+      .arrived-sub {
+        margin: 0 0 14px;
+        color: var(--ink-soft);
+        font-size: 0.92rem;
+        line-height: 1.5;
+      }
+      .btn-refresh {
+        flex: 0 0 auto;
+        border: 1.5px solid var(--field-border);
+        background: var(--field-bg);
+        color: var(--navy);
+        border-radius: 10px;
+        padding: 9px 13px;
+        min-height: 42px;
+        font-size: 0.92rem;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      @media (prefers-color-scheme: dark) {
+        .btn-refresh { color: var(--navy-deep); }
+      }
+      .btn-refresh:hover { border-color: var(--navy); }
+      .btn-refresh:disabled { opacity: 0.6; cursor: wait; }
+      .arrived-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .arrived-item {
+        background: var(--field-bg);
+        border: 1px solid var(--card-border);
+        border-radius: 12px;
+        padding: 12px 14px;
+      }
+      .arrived-item-name {
+        margin: 0 0 3px;
+        font-size: 1.02rem;
+        font-weight: 700;
+        line-height: 1.35;
+        color: var(--ink);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .arrived-item-name::before {
+        content: "";
+        width: 8px; height: 8px;
+        border-radius: 999px;
+        background: var(--success-title);
+        flex: 0 0 auto;
+      }
+      .arrived-item-meta {
+        margin: 0;
+        color: var(--ink-soft);
+        font-size: 0.92rem;
+        line-height: 1.5;
+      }
+      .arrived-empty, .arrived-loading {
+        margin: 0;
+        padding: 14px;
+        text-align: center;
+        color: var(--ink-faint);
+        font-size: 0.95rem;
+        line-height: 1.5;
+        background: var(--field-bg);
+        border: 1px dashed var(--field-border);
+        border-radius: 12px;
+      }
+      .arrived-error {
+        margin: 10px 0 0;
+        padding: 11px 13px;
+        border-radius: 10px;
+        background: var(--error-bg);
+        border: 1px solid var(--error-border);
+        color: var(--error-ink);
+        font-size: 0.92rem;
+        font-weight: 600;
+        line-height: 1.45;
+      }
+
       .lock-row { margin-top: 22px; text-align: center; }
       .btn-lock {
         background: none;
@@ -407,6 +519,21 @@
         <div class="result" id="resultBox" role="status" aria-live="polite"></div>
         <p class="next-hint" id="nextHint">Campo limpo — pronto pro próximo convidado.</p>
 
+        <!-- Quem já chegou: só aparece depois da senha -->
+        <div class="arrived-section" id="arrivedSection" aria-labelledby="arrivedTitle">
+          <div class="arrived-head">
+            <div>
+              <h3 id="arrivedTitle">Quem já chegou</h3>
+              <p class="arrived-count" id="arrivedCount" aria-live="polite">0 pessoas já chegaram</p>
+            </div>
+            <button class="btn-refresh" type="button" id="refreshArrivedButton">Atualizar lista</button>
+          </div>
+          <p class="arrived-sub">Quem realmente apareceu no dia, com a hora de chegada — pra você conferir depois quem confirmou e quem veio mesmo.</p>
+          <p class="arrived-empty" id="arrivedStatus">(ninguém chegou ainda)</p>
+          <ul class="arrived-list" id="arrivedList"></ul>
+          <p class="arrived-error hidden" id="arrivedError" role="alert"></p>
+        </div>
+
         <div class="lock-row">
           <button class="btn-lock" type="button" id="lockButton">Bloquear tela</button>
         </div>
@@ -418,6 +545,7 @@
           <li>O convidado mostra o código que recebeu ao confirmar presença.</li>
           <li>Você digita o código aqui — pode ser com ou sem hífen, em qualquer letra.</li>
           <li>Se estiver tudo certo, aparece o nome dele e a presença é marcada na hora.</li>
+          <li>Quem chegou entra na lista “Quem já chegou”, que fica guardada pra conferir depois.</li>
         </ol>
       </div>
 
@@ -448,6 +576,11 @@
         var resultBox = document.getElementById("resultBox");
         var nextHint = document.getElementById("nextHint");
         var lockButton = document.getElementById("lockButton");
+        var arrivedCount = document.getElementById("arrivedCount");
+        var arrivedStatus = document.getElementById("arrivedStatus");
+        var arrivedList = document.getElementById("arrivedList");
+        var arrivedError = document.getElementById("arrivedError");
+        var refreshArrivedButton = document.getElementById("refreshArrivedButton");
 
         /* Maiúsculas automáticas: senha e código sempre em caixa alta,
            pra não dar erro por letra maiúscula/minúscula. */
@@ -509,11 +642,16 @@
               pinSection.classList.add("hidden");
               checkinSection.classList.remove("hidden");
               codeInput.focus();
+              loadArrivedList();
             } else {
               showPinError("Senha incorreta. Confira e tente de novo.");
               pinInput.select();
             }
           });
+        });
+
+        refreshArrivedButton.addEventListener("click", function () {
+          loadArrivedList();
         });
 
         lockButton.addEventListener("click", function () {
@@ -522,6 +660,13 @@
           resultBox.innerHTML = "";
           nextHint.classList.remove("show");
           hideCodeError();
+          arrivedList.innerHTML = "";
+          arrivedCount.textContent = "0 pessoas já chegaram";
+          arrivedStatus.textContent = "(ninguém chegou ainda)";
+          arrivedStatus.className = "arrived-empty";
+          arrivedStatus.classList.remove("hidden");
+          arrivedError.classList.add("hidden");
+          arrivedError.textContent = "";
           codeInput.value = "";
           checkinSection.classList.add("hidden");
           pinSection.classList.remove("hidden");
@@ -552,6 +697,132 @@
             return value + (value === 1 ? " acompanhante" : " acompanhantes");
           }
           return String(value);
+        }
+
+        /* Ano da festa: até 27 de dezembro mostra o ano atual;
+           a partir de 28 de dezembro, mostra o próximo ano. */
+        function partyYear() {
+          var now = new Date();
+          var y = now.getFullYear();
+          var cutoff = new Date(y, 11, 27, 23, 59, 59, 999);
+          if (now > cutoff) return y + 1;
+          return y;
+        }
+
+        function pad2(n) {
+          return ("0" + n).slice(-2);
+        }
+
+        /* Hora de chegada em pt-BR: dia/mês/ano hora:minuto */
+        function formatArrivedAt(value) {
+          if (value === "" || value === null || value === undefined) return "";
+          var d = new Date(value);
+          if (isNaN(d.getTime())) {
+            /* Se vier já formatado como texto, mostra como veio. */
+            return String(value);
+          }
+          return pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear() + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+        }
+
+        function renderArrivedList(items) {
+          items = Array.isArray(items) ? items : [];
+          arrivedList.innerHTML = "";
+          arrivedError.classList.add("hidden");
+          arrivedError.textContent = "";
+
+          if (!items.length) {
+            arrivedCount.textContent = "0 pessoas já chegaram";
+            arrivedStatus.textContent = "(ninguém chegou ainda)";
+            arrivedStatus.className = "arrived-empty";
+            arrivedStatus.classList.remove("hidden");
+            return;
+          }
+
+          arrivedStatus.classList.add("hidden");
+          arrivedCount.textContent = items.length === 1 ? "1 pessoa já chegou" : items.length + " pessoas já chegaram";
+
+          for (var i = 0; i < items.length; i++) {
+            var item = items[i] || {};
+            var name = pick(item, ["name", "nome", "guest", "guestName", "convidado"]);
+            if (!name) continue;
+            var usedAt = pick(item, ["usedAt", "used_at", "arrivedAt", "checkedAt", "hora", "timestamp"]);
+            var guests = pick(item, ["guests", "acompanhantes", "guestsCount", "acompanhantesCount", "companions"]);
+            var gText = guestsText(guests);
+            if (gText === "Sem acompanhantes") gText = "";
+
+            var metaParts = [];
+            var when = formatArrivedAt(usedAt);
+            if (when) metaParts.push("Chegou em " + when);
+            if (gText) metaParts.push(gText);
+
+            var li = document.createElement("li");
+            li.className = "arrived-item";
+            var nameHtml = '<p class="arrived-item-name">' + escapeHtml(String(name)) + "</p>";
+            var metaHtml = metaParts.length ? '<p class="arrived-item-meta">' + escapeHtml(metaParts.join(" · ")) + "</p>" : "";
+            li.innerHTML = nameHtml + metaHtml;
+            arrivedList.appendChild(li);
+          }
+
+          /* Se todos os itens vieram sem nome, volta pro estado vazio. */
+          if (!arrivedList.children.length) {
+            arrivedCount.textContent = "0 pessoas já chegaram";
+            arrivedStatus.textContent = "(ninguém chegou ainda)";
+            arrivedStatus.className = "arrived-empty";
+            arrivedStatus.classList.remove("hidden");
+          }
+        }
+
+        var loadingArrived = false;
+        function loadArrivedList() {
+          if (loadingArrived) return;
+          loadingArrived = true;
+          refreshArrivedButton.disabled = true;
+          refreshArrivedButton.textContent = "Atualizando…";
+          arrivedError.classList.add("hidden");
+          arrivedError.textContent = "";
+          if (!arrivedList.children.length) {
+            arrivedStatus.textContent = "Carregando…";
+            arrivedStatus.className = "arrived-loading";
+            arrivedStatus.classList.remove("hidden");
+          }
+
+          var year = partyYear();
+          var url = APPS_SCRIPT_URL + "?action=list_arrived&year=" + encodeURIComponent(year);
+          if (sessionPin) url += "&pin=" + encodeURIComponent(sessionPin);
+
+          fetch(url, { method: "GET" })
+            .then(function (res) {
+              return res.text().then(function (text) {
+                var json = null;
+                try { json = JSON.parse(text); } catch (e) { json = null; }
+                if (!json) throw new Error("bad-json");
+                return json;
+              });
+            })
+            .then(function (json) {
+              var items = [];
+              if (Array.isArray(json)) items = json;
+              else if (Array.isArray(json.arrived)) items = json.arrived;
+              else if (Array.isArray(json.list)) items = json.list;
+              else if (Array.isArray(json.items)) items = json.items;
+              else if (json && json.ok === false) throw new Error("not-ok");
+              renderArrivedList(items);
+            })
+            .catch(function () {
+              if (!arrivedList.children.length) {
+                arrivedCount.textContent = "0 pessoas já chegaram";
+                arrivedStatus.textContent = "(ninguém chegou ainda)";
+                arrivedStatus.className = "arrived-empty";
+                arrivedStatus.classList.remove("hidden");
+              }
+              arrivedError.textContent = "Não consegui carregar a lista agora. Confira a conexão e toque em Atualizar lista pra tentar de novo.";
+              arrivedError.classList.remove("hidden");
+            })
+            .finally(function () {
+              loadingArrived = false;
+              refreshArrivedButton.disabled = false;
+              refreshArrivedButton.textContent = "Atualizar lista";
+            });
         }
 
         function iconSvg(kind) {
@@ -700,6 +971,9 @@
             .then(function (json) {
               var outcome = interpretResponse(json);
               renderResult(outcome.kind, outcome);
+              if (outcome.kind === "success" || outcome.kind === "used") {
+                loadArrivedList();
+              }
             })
             .catch(function () {
               renderResult("error", {
