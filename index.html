@@ -334,7 +334,13 @@
         display: block; font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace;
         font-size: clamp(2.2rem, 8vw, 3rem); font-weight: 800; letter-spacing: 0.14em; line-height: 1.1; color: #fff;
       }
-      .checkin-code-hint { display: block; margin-top: 8px; font-size: 0.95rem; color: #e6e0cd; line-height: 1.4; }
+      .checkin-code-hint { display: block; margin-top: 10px; font-size: 0.95rem; color: #e6e0cd; line-height: 1.4; }
+      .checkin-code-save {
+        display: block; margin-top: 14px; background: var(--gold-bright); color: #231a02;
+        font-weight: 800; font-size: 1.06rem; line-height: 1.35;
+        padding: 13px 14px; border-radius: 10px;
+      }
+      .checkin-code-save strong { display: block; font-size: 1.14rem; letter-spacing: 0.01em; }
       .perg-frame {
         max-width: 760px; margin: 0 auto; border-radius: 10px; overflow: hidden;
         box-shadow: var(--shadow); border: 1px solid #c9b98a;
@@ -543,7 +549,8 @@
             <div class="checkin-code" id="checkinCodeBox" hidden>
               <span class="checkin-code-label">Mostre este código na porta</span>
               <span class="checkin-code-value" id="checkinCodeValue">XXX-XXX</span>
-              <span class="checkin-code-hint">Guarde ou tire um print — o Adrik vai pedir esse código na entrada para confirmar que você chegou. Ele também está no seu pergaminho, logo abaixo da sua assinatura.</span>
+              <span class="checkin-code-save"><strong>⚠️ Salve este código!</strong> Tire um print ou anote — você vai precisar dele na porta para entrar.</span>
+              <span class="checkin-code-hint">Não feche esta página sem salvar: o Adrik vai pedir esse código na entrada para confirmar que você chegou. Ele também está no seu pergaminho, logo abaixo da sua assinatura — baixando o pergaminho, o código vai junto.</span>
             </div>
             <div class="perg-frame">
               <canvas id="pergaminho" width="1400" height="1120"></canvas>
@@ -805,8 +812,9 @@
           var isSupport = status === "apoia";
           if (isSupport) { companions = 0; codeFormatted = null; }
           /* Com código, o pergaminho fica um pouco mais alto para caber
-             o código grande abaixo da assinatura sem apertar o rodapé. */
-          var targetH = codeFormatted ? 1300 : 1120;
+             o código grande e o aviso para salvar abaixo da assinatura
+             sem apertar o rodapé. */
+          var targetH = codeFormatted ? 1380 : 1120;
           if (canvas.height !== targetH) { canvas.height = targetH; }
           W = canvas.width; H = canvas.height;
           /* Papel envelhecido */
@@ -953,6 +961,10 @@
             pctx.setLineDash([]);
             pctx.fillStyle = "#1d2f57";
             pctx.fillText(codeFormatted, cx, codeY + 4);
+            /* Aviso explícito para salvar o código — logo abaixo do código */
+            pctx.fillStyle = "#7a1f14";
+            pctx.font = "800 27px 'Source Sans 3', sans-serif";
+            pctx.fillText("Salve este código! Tire um print — você vai precisar dele na porta.", cx, codeY + 96);
           }
 
           /* Rodapé */
@@ -1357,7 +1369,7 @@
             document.getElementById("pergTitle").textContent = isSupport ? "Seu apoio foi registrado! 💛" : "Seu pergaminho está pronto! 🎉";
             document.getElementById("pergDesc").textContent = isSupport
               ? "Baixe a imagem e guarde de lembrança — ou mande no grupo para todo mundo saber que, mesmo sem poder ir, você apoia o Branco."
-              : "Baixe a imagem e guarde de lembrança — ou mande no grupo para todo mundo saber que você vai. Guarde também o seu código de check-in abaixo: mostre ele na porta.";
+              : "Baixe a imagem e guarde de lembrança — ou mande no grupo para todo mundo saber que você vai. E atenção: salve o seu código de check-in abaixo — tire um print ou anote, você vai precisar dele na porta para entrar.";
             var noteEl = document.getElementById("addedNoteText");
             noteEl.innerHTML = isSupport
               ? "💛 Enviando seu nome automaticamente para a lista oficial de <strong>quem não vai, mas apoia</strong>, na edição de <strong>" + PARTY_YEAR + "</strong>…"
