@@ -987,9 +987,19 @@
         var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwBwBp6PKtLSkY3EtGsDE4-xS2jy6jDKlKyaW0Bmn9uTIApx_JdFiLf0sMXg1_PjFQj/exec";
         var DRIVE_FILE_ID = "19N8te9D1qhZul3BF9WsEJiFLm9vqr9CO";
         var DRIVE_VIEW_URL = "https://drive.google.com/file/d/19N8te9D1qhZul3BF9WsEJiFLm9vqr9CO/view?usp=drivesdk";
-        var DRIVE_DOWNLOAD_URLS = [
-          "https://drive.google.com/uc?export=download&id=19N8te9D1qhZul3BF9WsEJiFLm9vqr9CO",
-          "https://drive.usercontent.google.com/download?id=19N8te9D1qhZul3BF9WsEJiFLm9vqr9CO&export=download"
+        /* Fontes para LER a lista, na ordem em que o site tenta:
+           1) O Apps Script: um GET sem ação devolve o texto do arquivo,
+              lido com a conta do organizador. É o mesmo endereço que já
+              recebe as confirmações e valida os códigos de check-in, e
+              responde com permissão de leitura para sites (CORS aberto).
+           2) O download direto do arquivo no Drive (usercontent).
+           3) O download clássico do Drive (drive.google.com/uc): hoje ele
+              costuma responder 403 para pedidos vindos de sites, então
+              fica só como última tentativa. */
+        var LIST_FETCH_URLS = [
+          APPS_SCRIPT_URL,
+          "https://drive.usercontent.google.com/download?id=19N8te9D1qhZul3BF9WsEJiFLm9vqr9CO&export=download",
+          "https://drive.google.com/uc?export=download&id=19N8te9D1qhZul3BF9WsEJiFLm9vqr9CO"
         ];
         var listYearSelect = document.getElementById("listYearSelect");
         var guestListGoing = document.getElementById("guestListGoing");
@@ -1225,12 +1235,13 @@
           driveState = "loading";
           renderGuestList(currentListSelection);
           function tryNext(idx) {
-            if (idx >= DRIVE_DOWNLOAD_URLS.length) {
+            if (idx >= LIST_FETCH_URLS.length) {
               driveState = "error";
               renderGuestList(currentListSelection);
               return;
             }
-            var url = DRIVE_DOWNLOAD_URLS[idx] + "&_ts=" + Date.now();
+            var base = LIST_FETCH_URLS[idx];
+            var url = base + (base.indexOf("?") === -1 ? "?" : "&") + "_ts=" + Date.now();
             fetch(url, { cache: "no-store" }).then(function (res) {
               if (!res.ok) { throw new Error("http " + res.status); }
               return res.text();
